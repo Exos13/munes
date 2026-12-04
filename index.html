@@ -2,46 +2,150 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>MÜNES — J0</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#16261b">
+  <title>MÜNES — J1</title>
   <link rel="icon" href="data:,">
   <style>
-    body { margin: 0; background: #1f2a22; color: #f3ead2; font: 15px/1.5 system-ui, sans-serif; }
-    main { max-width: 1010px; margin: 0 auto; padding: 12px; }
-    canvas { width: 100%; height: auto; display: block; border-radius: 10px; touch-action: none; cursor: none; }
-    #fiche { margin: 10px 0 6px; font-size: 16px; }
-    .barre { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-    button, label.bouton { background: #33453a; color: inherit; border: 1px solid #55705e; border-radius: 8px; padding: 6px 12px; font: inherit; cursor: pointer; }
-    button.actif { background: #e0683a; border-color: #e0683a; }
-    #message { opacity: .8; margin-left: 6px; }
-    details { margin-top: 10px; }
-    .jauge { display: grid; grid-template-columns: 120px 1fr; align-items: center; gap: 8px; margin: 3px 0; background: #2a3830; border-radius: 4px; position: relative; height: 18px; }
-    .jauge span { padding-left: 6px; z-index: 1; font-size: 13px; }
-    .jauge i { position: absolute; left: 120px; top: 3px; bottom: 3px; background: #e0683a; border-radius: 3px; max-width: calc(100% - 126px); }
+    :root { --encre: #f6efdc; --fond: rgba(18, 32, 24, .72); --trait: rgba(246, 239, 220, .16); --feu: #f08a3c; --haut: env(safe-area-inset-top, 0px); --bas: env(safe-area-inset-bottom, 0px); --gauche: env(safe-area-inset-left, 0px); --droite: env(safe-area-inset-right, 0px); }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #16261b; color: var(--encre); font: 14px/1.4 ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif; overscroll-behavior: none; user-select: none; -webkit-user-select: none; }
+    canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; display: block; touch-action: none; cursor: none; }
+    .couche { position: fixed; pointer-events: none; z-index: 2; }
+    .couche > * { pointer-events: auto; }
+    .verre { background: var(--fond); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 1px solid var(--trait); border-radius: 16px; box-shadow: 0 6px 24px rgba(0, 0, 0, .25); }
+
+    #fiche { top: calc(10px + var(--haut)); left: calc(10px + var(--gauche)); max-width: min(64vw, 330px); }
+    #carte { padding: 9px 13px 10px; }
+    #nom { font-weight: 800; font-size: 16px; letter-spacing: .01em; display: flex; align-items: baseline; gap: 7px; flex-wrap: wrap; }
+    #nom small { font-weight: 600; opacity: .7; font-size: 12px; }
+    #fait { margin-top: 2px; font-size: 14px; }
+    #fait b { font-weight: 700; }
+    #fait span { opacity: .68; }
+    #humeurs { display: flex; gap: 5px; margin-top: 6px; flex-wrap: wrap; }
+    .humeur { font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: rgba(246, 239, 220, .12); }
+    .humeur i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; vertical-align: 1px; }
+
+    #outils { top: calc(10px + var(--haut)); right: calc(10px + var(--droite)); display: flex; flex-direction: column; align-items: flex-end; gap: 7px; }
+    #heure { padding: 5px 11px; font-weight: 800; font-size: 13px; font-variant-numeric: tabular-nums; }
+    .rang { display: flex; gap: 6px; }
+    button { font: inherit; color: inherit; cursor: pointer; border: 0; }
+    .rond { width: 42px; height: 42px; border-radius: 14px; font-size: 15px; font-weight: 800; display: grid; place-items: center; }
+    .rond.actif { background: var(--feu); color: #2a1608; border-color: transparent; }
+    .rond svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+
+    #fil { left: calc(10px + var(--gauche)); bottom: calc(12px + var(--bas)); max-width: min(78vw, 400px); display: flex; flex-direction: column; gap: 5px; align-items: flex-start; }
+    .ligne { padding: 6px 11px; border-radius: 12px; font-size: 13px; animation: entre .35s ease-out; transition: opacity 1.2s; }
+    .ligne b { color: #ffd08a; font-weight: 800; }
+    .ligne.ancienne { opacity: .45; }
+    @keyframes entre { from { opacity: 0; transform: translateY(8px); } }
+
+    #voile { position: fixed; inset: 0; z-index: 4; background: rgba(8, 16, 11, .5); opacity: 0; pointer-events: none; transition: opacity .25s; }
+    #voile.ouvert { opacity: 1; pointer-events: auto; }
+    #panneau { position: fixed; z-index: 5; right: 0; top: 0; bottom: 0; width: min(92vw, 380px); padding: calc(14px + var(--haut)) calc(16px + var(--droite)) calc(16px + var(--bas)) 16px; background: #1b2e22; border-left: 1px solid var(--trait); overflow-y: auto; transform: translateX(105%); transition: transform .28s cubic-bezier(.2, .8, .2, 1); user-select: text; -webkit-user-select: text; }
+    #panneau.ouvert { transform: none; }
+    #panneau h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .09em; opacity: .62; margin: 20px 0 8px; font-weight: 800; }
+    #panneau h2:first-of-type { margin-top: 4px; }
+    #panneau p { margin: 6px 0; }
+    .entete { display: flex; justify-content: space-between; align-items: center; }
+    .entete strong { font-size: 19px; }
+    .grille { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+    .bouton, label.bouton { display: block; text-align: center; padding: 10px 8px; border-radius: 12px; background: rgba(246, 239, 220, .1); border: 1px solid var(--trait); font-weight: 700; cursor: pointer; }
+    .bouton:active { background: rgba(246, 239, 220, .2); }
+    .bouton.fort { background: var(--feu); color: #2a1608; border-color: transparent; }
     input[type=file] { display: none; }
+    .jauge { display: grid; grid-template-columns: 96px 1fr 34px; align-items: center; gap: 8px; margin: 5px 0; font-size: 13px; }
+    .jauge div { height: 8px; border-radius: 99px; background: rgba(246, 239, 220, .12); overflow: hidden; }
+    .jauge div i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #8fcf7a, #f0c05a 55%, #ee6a4a); background-size: 220px 100%; }
+    .jauge em { font-style: normal; opacity: .6; text-align: right; font-variant-numeric: tabular-nums; }
+    #carnet { list-style: none; padding: 0; margin: 0; font-size: 13px; }
+    #carnet li { padding: 6px 0; border-bottom: 1px solid var(--trait); }
+    #carnet li time { opacity: .55; margin-right: 6px; font-variant-numeric: tabular-nums; }
+    .note { opacity: .7; font-size: 12.5px; }
+
+    #retour { position: fixed; inset: 0; z-index: 8; display: none; place-items: center; background: rgba(12, 24, 17, .86); padding: 20px; }
+    #retour.ouvert { display: grid; }
+    #retour .verre { padding: 22px 24px; max-width: 420px; width: 100%; background: #1b2e22; }
+    #retour h1 { font-size: 20px; margin: 0 0 6px; }
+    #progres { height: 8px; border-radius: 99px; background: rgba(246, 239, 220, .12); overflow: hidden; margin: 14px 0; }
+    #progres i { display: block; height: 100%; width: 0; background: var(--feu); border-radius: 99px; }
+    #retour ul { padding-left: 18px; margin: 8px 0 14px; font-size: 13.5px; }
+
+    /* Téléphone tenu en largeur : peu de hauteur, tout se resserre et se range sur les côtés. */
+    @media (max-height: 480px) {
+      #carte { padding: 6px 11px 7px; }
+      #nom { font-size: 14px; }
+      #fait { font-size: 13px; }
+      #humeurs { margin-top: 4px; }
+      #outils { flex-direction: row; align-items: center; }
+      .rond { width: 38px; height: 38px; border-radius: 12px; }
+      #fil { max-width: 46vw; }
+      .ligne { font-size: 12px; padding: 4px 9px; }
+    }
+    @media (max-width: 420px) {
+      #fiche { max-width: 58vw; }
+      .rond { width: 40px; height: 40px; }
+    }
+    body.aveugle #fil, body.aveugle #humeurs, body.aveugle #jauges, body.aveugle #carnet, body.aveugle #bilan, body.aveugle #technique { display: none; }
+    @media (prefers-reduced-motion: reduce) { .ligne { animation: none; } #panneau { transition: none; } }
   </style>
 </head>
 <body>
-  <main>
-    <canvas id="scene"></canvas>
-    <p id="fiche">…</p>
-    <div class="barre">
-      <button data-vitesse="0">Pause</button>
-      <button data-vitesse="1" class="actif">×1</button>
-      <button data-vitesse="8">×8</button>
-      <button data-vitesse="60">×60</button>
-      <button id="sauver">Sauvegarder</button>
-      <button id="charger">Charger</button>
-      <button id="exporter">Exporter</button>
-      <label class="bouton">Importer<input id="importer" type="file" accept="application/json"></label>
-      <button id="nouvelle">Nouvelle partie</button>
-      <span id="message"></span>
+  <canvas id="scene" aria-label="La clairière"></canvas>
+
+  <div id="fiche" class="couche"><div id="carte" class="verre">
+    <div id="nom">Müne <small id="astre"></small></div>
+    <div id="fait">…</div>
+    <div id="humeurs"></div>
+  </div></div>
+
+  <div id="outils" class="couche">
+    <div id="heure" class="verre">—</div>
+    <div class="rang">
+      <button id="zoom" class="rond verre" title="Changer de vue" aria-label="Changer de vue"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M20 20l-4.8-4.8M8 10.5h5M10.5 8v5"/></svg></button>
+      <button id="vitesse" class="rond verre" title="Vitesse du temps" aria-label="Vitesse du temps">×1</button>
     </div>
-    <details>
-      <summary>Diagnostic</summary>
-      <div id="jauges"></div>
-    </details>
-  </main>
+    <div class="rang">
+      <button id="son" class="rond verre" title="Son" aria-label="Son"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18V6L7.5 9.5z"/><path id="ondes" d="M15.5 9a4.2 4.2 0 010 6M18 6.5a8 8 0 010 11"/></svg></button>
+      <button id="menu" class="rond verre" title="Carnet et réglages" aria-label="Carnet et réglages"><svg viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h14"/></svg></button>
+    </div>
+  </div>
+
+  <div id="fil" class="couche"></div>
+
+  <div id="voile"></div>
+  <aside id="panneau" aria-label="Carnet et réglages">
+    <div class="entete"><strong id="titre">Müne</strong><button id="fermer" class="rond verre" aria-label="Fermer"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <h2>Son âme</h2>
+    <div id="ame"></div>
+    <h2>Ce qu'elle ressent</h2>
+    <div id="jauges"></div>
+    <h2>Son carnet</h2>
+    <p class="note" id="bilan"></p>
+    <ul id="carnet"></ul>
+    <h2>Partie</h2>
+    <div class="grille">
+      <button class="bouton" id="sauver">Sauvegarder</button>
+      <button class="bouton" id="charger">Charger</button>
+      <button class="bouton" id="exporter">Exporter</button>
+      <label class="bouton">Importer<input id="importer" type="file" accept="application/json"></label>
+      <button class="bouton fort" id="nouvelle">Nouvelle Müne</button>
+      <button class="bouton" id="temoin">Cerveau témoin</button>
+      <button class="bouton" id="aveugle" style="grid-column: 1 / -1">Essai à l’aveugle : quel cerveau ?</button>
+    </div>
+    <p class="note" id="message"></p>
+    <p class="note">La main : bouge-la pour l'approcher. Appuie sur un objet et glisse pour le déplacer. Un tapotement bref le fait sonner. Appuie sur elle pour la caresser. Deux doigts ou la molette pour zoomer.</p>
+    <p class="note" id="technique"></p>
+  </aside>
+
+  <div id="retour"><div class="verre">
+    <h1 id="retourTitre">Elle a vécu sans toi</h1>
+    <p id="retourTexte"></p>
+    <div id="progres"><i></i></div>
+    <ul id="retourListe"></ul>
+    <button class="bouton fort" id="retourOk" style="width:100%;display:none">La retrouver</button>
+  </div></div>
+
   <script type="module" src="/src/ui/main.ts"></script>
 </body>
 </html>

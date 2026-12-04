@@ -2,6 +2,7 @@
 
 MÜNES est un jeu où l'on élève des créatures (les Münes) dont le cerveau n'est pas écrit d'avance.
 Ce dépôt contient le prototype jouable : une clairière, une main, jusqu'à quatre Münes.
+Branche de travail actuelle : `j1-une-mune`. Le cerveau qui apprend est dans `src/cerveau/vivant/`.
 
 ## À lire avant de toucher au code
 
@@ -37,5 +38,6 @@ Ce dépôt contient le prototype jouable : une clairière, une main, jusqu'à qu
 
 - `npm install` : installer les outils.
 - `npm run dev` : lancer la page jouable.
-- `npm test` : lancer tous les essais (environ une minute).
+- `npm test` : lancer tous les essais (environ trois minutes et demie).
+- `npm run build` : construire la page dans `dist/`, à publier (voir `docs/JOURNAL.md`).
 - `npm run typecheck` : vérifier les types.

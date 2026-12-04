@@ -51,7 +51,9 @@ export type EntreeJoueur =
   /** La main frappe un objet : il sonne. */
   | { pas: number; genre: 'frapper'; objet: string }
   /** La main caresse une Müne. */
-  | { pas: number; genre: 'caresser'; mune: string };
+  | { pas: number; genre: 'caresser'; mune: string }
+  /** Remise à l'heure : l'heure du jour du jeu rejoint celle du joueur. */
+  | { pas: number; genre: 'horloge'; heure: number };
 
 export type EtatMonde = {
   pas: number;
@@ -459,6 +461,10 @@ export class Monde {
         if (this.main) o.pos = { ...this.main };
         else o.porteur = null;
       }
+      return;
+    }
+    if (e.genre === 'horloge') {
+      this.heure0 = (((e.heure - this.t / 3600000) % 24) + 24) % 24;
       return;
     }
     if (e.genre === 'caresser') {

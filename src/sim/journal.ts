@@ -20,6 +20,8 @@ export type Entree = {
 
 export class Journal {
   private entrees: Entree[] = [];
+  /** Numéro de la première entrée gardée : les plus anciennes ont pu être archivées. */
+  private base = 0;
 
   ajouter(
     t: number,
@@ -28,26 +30,38 @@ export class Journal {
     detail: Entree['detail'] = {},
     cause: number | null = null,
   ): number {
-    const n = this.entrees.length;
+    const n = this.base + this.entrees.length;
     this.entrees.push({ n, t, genre, auteur, cause, detail });
     return n;
   }
 
+  /** Nombre d'entrées écrites depuis le début, archivées comprises. */
   taille(): number {
-    return this.entrees.length;
+    return this.base + this.entrees.length;
   }
 
   lire(n: number): Entree | undefined {
-    return this.entrees[n];
+    return this.entrees[n - this.base];
+  }
+
+  /**
+   * Archive les plus anciennes entrées pour n'en garder que « garder ». Les numéros ne changent pas.
+   * Une chaîne de causes s'arrête alors à la plus ancienne entrée encore là.
+   */
+  alleger(garder: number): void {
+    const trop = this.entrees.length - garder;
+    if (trop <= 0) return;
+    this.entrees.splice(0, trop);
+    this.base += trop;
   }
 
   /** Remonte la chaîne des causes d'une entrée, de la plus récente à l'origine. */
   remonter(n: number): Entree[] {
     const chaine: Entree[] = [];
-    let courant = this.entrees[n];
+    let courant = this.lire(n);
     while (courant) {
       chaine.push(courant);
-      courant = courant.cause === null ? undefined : this.entrees[courant.cause];
+      courant = courant.cause === null ? undefined : this.lire(courant.cause);
     }
     return chaine;
   }
@@ -76,6 +90,7 @@ export class Journal {
   static depuis(entrees: Entree[]): Journal {
     const j = new Journal();
     j.entrees = entrees.map((e) => ({ ...e, detail: { ...e.detail } }));
+    j.base = entrees[0]?.n ?? 0;
     return j;
   }
 
@@ -83,6 +98,7 @@ export class Journal {
   bifurquer(): Journal {
     const copie = new Journal();
     copie.entrees = this.entrees.map((e) => ({ ...e, detail: { ...e.detail } }));
+    copie.base = this.base;
     return copie;
   }
 }

@@ -1,170 +1,585 @@
 import { fabriquer } from '../cerveau/fabrique';
+import type { CerveauVivant } from '../cerveau/vivant/vivant';
+import { lectureAstrale, tirerGenome } from '../genome/genome';
 import { PAS_MS } from '../sim/monde';
 import { Simulation, type Sauvegarde } from '../sim/simulation';
-import { BESOINS, distance, type Besoin, type Vec2 } from '../sim/types';
-import { HAUTEUR_PX, LARGEUR_PX, dessinerDecor, dessinerLisiereBasse, dessinerScene, versMonde, type Onde } from './rendu';
+import { BESOINS, EMOTIONS, distance, type Besoin, type Emotion, type Vec2 } from '../sim/types';
+import { dessinerMain, dessinerMune, dessinerObjet, dessinerOnde, nouvelleVue, TAILLE, type Lueur, type Scene, type Vue } from './acteurs';
+import {
+  APLAT, batirDecor, dessinerBuisson, dessinerElement, dessinerNid, dessinerSol, dessinerSource, dessinerTaches,
+  h2, petitsDansLeSol, versMonde, voileDuJour, type Camera, type Decor,
+} from './decor';
+import { jouerBabil, jouerCoup, reglerLeSon, reveillerLeSon, sonActif } from './son';
 
 /**
- * Page jouable de J0. L'horloge réelle et le pointeur vivent ici, jamais dans sim/ ni cerveau/ :
- * la simulation ne reçoit que des entrées datées par numéro de pas.
+ * Page jouable. L'horloge réelle, le pointeur, le son et le stockage vivent ici, jamais dans sim/
+ * ni cerveau/ : la simulation ne reçoit que des entrées datées par numéro de pas.
  */
-const CLE = 'munes-sauvegarde-j0';
+const CLE = 'munes-j1';
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
+const borne = (v: number, a: number, b: number): number => Math.min(b, Math.max(a, v));
 
 const toile = $<HTMLCanvasElement>('scene');
-const dpr = Math.min(window.devicePixelRatio || 1, 2);
-toile.width = LARGEUR_PX * dpr;
-toile.height = HAUTEUR_PX * dpr;
 const ctx = toile.getContext('2d')!;
-const decor = document.createElement('canvas');
-decor.width = toile.width;
-decor.height = toile.height;
+let dpr = 1;
+const cam: Camera = { x: 20, y: 14, e: 50, l: 800, h: 600 };
+/** 0 : de près, 1 : à mi-distance, 2 : vue d'ensemble, -1 : zoom libre. */
+let niveau = 0;
+let zoomCible = 50;
 
-const nouvelle = (graine: number): Simulation => {
+const echelle = (n: number): number => {
+  const proche = borne(Math.min(cam.l, cam.h) / 6.6, 46, 112);
+  // Vue d'ensemble : toute la clairière si l'écran est large ; en portrait, toute sa profondeur et on suit en largeur.
+  const ensemble = Math.max(Math.min(cam.l / 43.5, cam.h / (31.5 * APLAT)), (cam.h * 0.5) / (31.5 * APLAT));
+  return n === 0 ? proche : n === 2 ? ensemble : Math.sqrt(proche * ensemble);
+};
+const mesurer = (): void => {
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  cam.l = window.innerWidth;
+  cam.h = window.innerHeight;
+  toile.width = Math.round(cam.l * dpr);
+  toile.height = Math.round(cam.h * dpr);
+  if (niveau >= 0) zoomCible = echelle(niveau);
+  else zoomCible = borne(zoomCible, echelle(2) * 0.9, echelle(0) * 1.5);
+};
+window.addEventListener('resize', mesurer);
+window.addEventListener('orientationchange', () => setTimeout(mesurer, 120));
+window.visualViewport?.addEventListener('resize', mesurer);
+
+// ───────────────────────── Partie ─────────────────────────
+
+const alea = (): number => (crypto.getRandomValues(new Uint32Array(1))[0]! >>> 0) || 1;
+const heureLocale = (): number => { const d = new Date(); return d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600; };
+
+let genreCerveau = 'vivant';
+const nouvelle = (graine: number, ame: number): Simulation => {
   const s = new Simulation(graine, fabriquer);
-  s.ajouterMune('mune-1', 'jeune', { x: 20, y: 14 }, 'temoin');
+  s.jouer({ pas: 0, genre: 'horloge', heure: heureLocale() });
+  s.ajouterMune('mune-1', 'jeune', { x: 20, y: 14 }, genreCerveau, undefined, ame);
   return s;
 };
 
-let sim = nouvelle(1741);
+let sim = nouvelle(1741, 2718);
+let decor: Decor = batirDecor(sim.monde.lieux);
 let vitesse = 1;
-let enPause = false;
 let reste = 0;
 let dernier = performance.now();
+const vues = new Map<string, Vue>();
+const avant = new Map<string, Vec2>();
+const secousses = new Map<string, number>();
+type Onde = { pos: Vec2; ne: number; hauteur: number; voix: boolean };
 let ondes: Onde[] = [];
+type Note = { t: number; heure: number; texte: string };
+let carnet: Note[] = [];
+let silencieux = false;
+let aideVue = false;
+/** Essai à l'aveugle : le cerveau est tiré au sort et tout ce qui le trahirait est masqué. */
+let aveugle = false;
+
 let mainPos: Vec2 | null = null;
 let mainEnvoyee: Vec2 | null = null;
-let tenu: string | null = null;
+let tenu: { id: string; origine: Vec2; depuis: number; depart: Vec2 } | null = null;
+let caresse: string | null = null;
 
-const peindreDecor = (): void => {
-  const c = decor.getContext('2d')!;
-  c.setTransform(dpr, 0, 0, dpr, 0, 0);
-  dessinerDecor(c, sim.monde.lieux);
+const installer = (s: Simulation): void => {
+  sim = s;
+  decor = batirDecor(sim.monde.lieux);
+  vues.clear();
+  avant.clear();
+  ondes = [];
+  carnet = [];
+  for (const e of sim.journal.exporter()) if (e.genre === 'cerveau') carnet.push({ t: e.t, heure: (sim.monde.heure0 + e.t / 3600000) % 24, texte: String(e.detail.note) });
+  $('fil').innerHTML = '';
+  if (!aideVue) afficherNote('Ta main : approche-la, prends un objet, tapote-le pour le faire sonner, caresse-la.');
+  aideVue = true;
+  const m = sim.monde.munes[0];
+  if (m) { cam.x = m.pos.x; cam.y = m.pos.y; }
+  genreCerveau = sim.cerveau('mune-1')?.genre.startsWith('vivant') ? 'vivant' : 'temoin';
+  $('temoin').textContent = genreCerveau === 'vivant' ? 'Cerveau témoin' : 'Cerveau vivant';
 };
-peindreDecor();
+
+// ───────────────────────── Un pas de simulation ─────────────────────────
+
+const signeDe = (note: string): string =>
+  note.includes('ça lui plaît') || note.startsWith('n’a plus peur') || note.startsWith('ne craint plus') ? '♥'
+    : note.includes('n’y arrive pas') || note.startsWith('se ravise') ? '?' : '!';
+
+const afficherNote = (texte: string): void => {
+  const fil = $('fil');
+  const ligne = document.createElement('div');
+  ligne.className = 'ligne verre';
+  const i = texte.indexOf(' : ');
+  if (i > 0) { const b = document.createElement('b'); b.textContent = texte.slice(0, i); ligne.append(b, texte.slice(i)); } else ligne.textContent = texte;
+  fil.append(ligne);
+  while (fil.children.length > 3) fil.firstElementChild!.remove();
+  setTimeout(() => ligne.classList.add('ancienne'), 9000);
+  setTimeout(() => ligne.remove(), 40000);
+};
+
+const unPas = (maintenant: number): void => {
+  const m = sim.monde;
+  for (const c of m.munes) avant.set(c.id, { x: c.pos.x, y: c.pos.y });
+  // La main : une entrée par pas au plus, seulement si elle a bougé.
+  if (mainPos !== mainEnvoyee && (!mainPos || !mainEnvoyee || distance(mainPos, mainEnvoyee) > 0.12)) {
+    sim.jouer({ pas: m.pas, genre: 'main', vers: mainPos });
+    mainEnvoyee = mainPos;
+  }
+  if (caresse && m.pas % 8 === 0) sim.jouer({ pas: m.pas, genre: 'caresser', mune: caresse });
+  sim.pas();
+  for (const c of m.munes) {
+    const d = sim.dernieresDecisions.get(c.id);
+    if (!d) continue;
+    const v = vues.get(c.id);
+    if (d.geste === 'frapper') {
+      if (v) v.frappe = maintenant;
+      if (d.cible) secousses.set(d.cible, maintenant);
+    }
+    if (d.notes) {
+      for (const texte of d.notes) {
+        carnet.push({ t: m.t, heure: m.heure(), texte });
+        if (silencieux || aveugle) continue;
+        if (v) v.bulle = { signe: signeDe(texte), jusqua: maintenant + 2400 };
+        afficherNote(texte);
+      }
+    }
+  }
+  if (silencieux) return;
+  for (const s of m.sons) {
+    const auteur = m.munes.find((c) => distance(c.pos, s.pos) < 0.01);
+    const voix = !!auteur && sim.dernieresDecisions.get(auteur.id)?.geste === 'appeler';
+    ondes.push({ pos: s.pos, ne: maintenant, hauteur: s.hauteur, voix });
+    if (auteur && !voix) { const v = vues.get(auteur.id); if (v && maintenant - v.frappe > 50) v.sursaut = v.sursaut; }
+    if (vitesse <= 8) {
+      const volume = borne(1.25 - Math.hypot(s.pos.x - cam.x, (s.pos.y - cam.y) * APLAT) / (cam.l / cam.e), 0, 1);
+      if (voix) jouerBabil(s.hauteur, volume, sim.ames.get(auteur!.id) ?? 0);
+      else jouerCoup(s.hauteur, s.duree, volume);
+    }
+  }
+};
+
+// ───────────────────────── Dessin ─────────────────────────
+
+type Piece = { y: number; dessiner: () => void };
+const lucioles = Array.from({ length: 22 }, (_, i) => ({ x: h2(i, 1, 90) * 40, y: h2(i, 2, 90) * 28, p: h2(i, 3, 90) * 6.28 }));
+
+const dessiner = (maintenant: number, alpha: number): void => {
+  const m = sim.monde;
+  const lum = m.lumiere();
+  const mune = m.munes[0];
+
+  // Position affichée : entre le pas d'avant et le pas présent.
+  const affiche = new Map<string, Vec2>();
+  for (const c of m.munes) {
+    const a = avant.get(c.id) ?? c.pos;
+    affiche.set(c.id, { x: a.x + (c.pos.x - a.x) * alpha, y: a.y + (c.pos.y - a.y) * alpha });
+  }
+
+  // Caméra : elle suit la Müne en douceur, sans sortir de la clairière.
+  cam.e += (zoomCible - cam.e) * 0.14;
+  const demiL = cam.l / 2 / cam.e;
+  const demiH = cam.h / 2 / cam.e / APLAT;
+  let vx = 20;
+  let vy = 14;
+  if (mune) { const p = affiche.get(mune.id)!; vx = p.x; vy = p.y - 0.75 / APLAT; }
+  vx = demiL * 2 >= 47 ? 20 : borne(vx, -3.5 + demiL, 43.5 - demiL);
+  vy = demiH * 2 >= 35 ? 13.2 : borne(vy, -4.5 + demiH, 30.5 - demiH);
+  cam.x += (vx - cam.x) * 0.09;
+  cam.y += (vy - cam.y) * 0.09;
+
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = '#16261b';
+  ctx.fillRect(0, 0, toile.width, toile.height);
+  const k = dpr * cam.e;
+  ctx.setTransform(k, 0, 0, k, dpr * (cam.l / 2 - cam.x * cam.e), dpr * (cam.h / 2 - cam.y * APLAT * cam.e));
+
+  dessinerSol(ctx, decor, cam, maintenant, lum, dpr);
+  dessinerTaches(ctx, cam, maintenant, lum);
+  for (const l of m.lieux) if (l.genre === 'nid') dessinerNid(ctx, l, false);
+
+  const lueurs: Lueur[] = [];
+  const pieces: Piece[] = [];
+  const sansPetits = petitsDansLeSol(cam);
+  for (const e of decor.elements) {
+    if (sansPetits && e.g < 1.41 && e.genre !== 'fougere' && e.genre !== 'rocher' && e.genre !== 'grandefeuille' && e.genre !== 'tronc') continue;
+    const marge = e.genre === 'tronc' ? 34 : e.genre === 'rocher' || e.genre === 'grandefeuille' ? 4 : 1;
+    if (Math.abs(e.x - cam.x) > demiL + marge || e.y < cam.y - demiH - 1 || e.y > cam.y + demiH + marge) continue;
+    pieces.push({ y: e.y, dessiner: () => dessinerElement(ctx, e, maintenant) });
+  }
+  for (const l of m.lieux) {
+    if (l.genre === 'nid') pieces.push({ y: l.pos.y + l.rayon * 0.2, dessiner: () => dessinerNid(ctx, l, true) });
+    if (l.genre === 'buisson') pieces.push({ y: l.pos.y + 0.5, dessiner: () => dessinerBuisson(ctx, l, maintenant) });
+    if (l.genre === 'source') pieces.push({ y: l.pos.y - l.rayon * 0.8, dessiner: () => dessinerSource(ctx, l, maintenant) });
+  }
+  for (const o of m.objets.values()) {
+    if (o.porteur && o.porteur !== 'joueur') continue;
+    const s = secousses.get(o.id);
+    const secousse = s ? Math.max(0, 1 - (maintenant - s) / 260) : 0;
+    const z = o.porteur === 'joueur' ? 0.55 : 0;
+    pieces.push({ y: o.pos.y + (z ? 0.3 : 0), dessiner: () => dessinerObjet(ctx, o, o.pos.x, o.pos.y, maintenant, z, false, secousse) });
+  }
+  for (const c of m.munes) {
+    let v = vues.get(c.id);
+    if (!v) { v = nouvelleVue(c, maintenant); vues.set(c.id, v); }
+    const d = sim.dernieresDecisions.get(c.id);
+    const p = affiche.get(c.id)!;
+    let regard: Vec2 | null = null;
+    if (d?.regard === 'joueur') regard = m.main;
+    else if (d?.regard) regard = m.objets.get(d.regard)?.pos ?? m.lieux.find((l) => l.id === d.regard)?.pos ?? null;
+    else if (d?.vers && d.geste !== 'aller') regard = d.vers;
+    if (!regard && m.main && distance(m.main, c.pos) < 5 && !c.endormie) regard = m.main;
+    let dansLEau = 0;
+    for (const l of m.lieux) {
+      if (distance(l.pos, c.pos) > l.rayon) continue;
+      if (l.genre === 'eauProfonde') dansLEau = 1;
+      else if (l.genre === 'bassin' || l.genre === 'source') dansLEau = Math.max(dansLEau, 0.45);
+    }
+    const scene: Scene = { t: maintenant, lum, regard, porte: c.porte ? m.objets.get(c.porte) ?? null : null, dansLEau, secousses, lueurs };
+    const vue = v;
+    pieces.push({ y: p.y, dessiner: () => dessinerMune(ctx, c, d, vue, p, scene) });
+  }
+  pieces.sort((a, b) => a.y - b.y);
+  for (const p of pieces) p.dessiner();
+
+  ondes = ondes.filter((o) => maintenant - o.ne < 700);
+  for (const o of ondes) dessinerOnde(ctx, o.pos, maintenant - o.ne, o.hauteur, o.voix);
+  if (m.main) dessinerMain(ctx, m.main, [...m.objets.values()].some((o) => o.porteur === 'joueur'), maintenant, caresse !== null);
+
+  // Par-dessus : l'heure du jour, puis ce qui luit dans la nuit.
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  voileDuJour(ctx, cam.l, cam.h, lum, m.heure());
+  const nuit = 1 - lum;
+  if (nuit > 0.15) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalCompositeOperation = 'lighter';
+    for (const l of lueurs) {
+      const g = ctx.createRadialGradient(l.x, l.y, 0, l.x, l.y, l.r);
+      g.addColorStop(0, `rgba(${l.couleur},${0.85 * nuit})`);
+      g.addColorStop(0.25, `rgba(${l.couleur},${0.35 * nuit})`);
+      g.addColorStop(1, `rgba(${l.couleur},0)`);
+      ctx.fillStyle = g;
+      ctx.fillRect(l.x - l.r, l.y - l.r, l.r * 2, l.r * 2);
+    }
+    for (const f of lucioles) {
+      const eclat = Math.sin(maintenant * 0.0016 + f.p * 3);
+      if (eclat < 0.1) continue;
+      const fx = f.x + Math.sin(maintenant * 0.0003 + f.p) * 1.6;
+      const fy = f.y + Math.cos(maintenant * 0.00023 + f.p * 2) * 1.2;
+      const sx = dpr * ((fx - cam.x) * cam.e + cam.l / 2);
+      const sy = dpr * (((fy - cam.y) * APLAT - 0.9 - Math.sin(maintenant * 0.0007 + f.p) * 0.4) * cam.e + cam.h / 2);
+      const r = dpr * cam.e * 0.3;
+      if (sx < -r || sy < -r || sx > toile.width + r || sy > toile.height + r) continue;
+      const g = ctx.createRadialGradient(sx, sy, 0, sx, sy, r);
+      g.addColorStop(0, `rgba(215,255,150,${0.9 * eclat * nuit})`);
+      g.addColorStop(0.2, `rgba(190,255,120,${0.3 * eclat * nuit})`);
+      g.addColorStop(1, 'rgba(190,255,120,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(sx - r, sy - r, r * 2, r * 2);
+    }
+    ctx.globalCompositeOperation = 'source-over';
+  }
+};
+
+// ───────────────────────── Fiche et panneau ─────────────────────────
 
 const MOTS: Record<Besoin, string> = {
-  faim: 'faim', soif: 'soif', sommeil: 'sommeil', vessie: 'envie pressante', intestin: 'envie pressante',
-  proprete: 'besoin de se laver', chaleur: 'froid', securite: 'peur', contact: 'besoin de présence',
+  faim: 'faim', soif: 'soif', sommeil: 'sommeil', vessie: 'vessie', intestin: 'ventre',
+  proprete: 'saleté', chaleur: 'froid', securite: 'peur', contact: 'solitude',
 };
+const HUMEURS: Record<Emotion, [string, string]> = {
+  joie: ['Joie', '#ffd166'], peur: ['Peur', '#b79af0'], colere: ['Colère', '#ef6a4a'],
+  tristesse: ['Tristesse', '#6fa8dc'], ennui: ['Ennui', '#a9b3a6'], anxiete: ['Inquiétude', '#f0a05a'],
+};
+const maj = (s: string): string => (s ? s[0]!.toUpperCase() + s.slice(1) : s);
+const hhmm = (h: number): string => `${String(Math.floor(h)).padStart(2, '0')} h ${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
+let panneauOuvert = false;
 
 const fiche = (): void => {
   const m = sim.monde.munes[0];
   if (!m) return;
   const d = sim.dernieresDecisions.get(m.id);
-  let pire: Besoin = 'faim';
-  for (const k of BESOINS) if (m.besoins[k] > m.besoins[pire]) pire = k;
-  const v = m.besoins[pire];
-  const force = v < 0.3 ? 'Rien ne presse' : v < 0.6 ? `Un peu : ${MOTS[pire]}` : v < 0.85 ? `Nettement : ${MOTS[pire]}` : `Urgent : ${MOTS[pire]}`;
-  const heures = Math.floor(sim.monde.t / 3600000);
-  const minutes = Math.floor((sim.monde.t % 3600000) / 60000);
-  $('fiche').textContent = `Müne · ${d?.raison ?? '…'} · ${force} · temps de jeu ${heures} h ${String(minutes).padStart(2, '0')}`;
-  $('jauges').innerHTML = BESOINS.map((k) =>
-    `<div class="jauge"><span>${k}</span><i style="width:${Math.round(m.besoins[k] * 100)}%"></i></div>`).join('') +
-    `<div class="jauge"><span>accoutumance</span><i style="width:${Math.round(m.accoutumance * 100)}%"></i></div>` +
-    `<p>Trait de naissance, besoin d'attention : ${m.attention.toFixed(2)} · journal : ${sim.journal.taille()} entrées · empreinte ${sim.journal.empreinte()}</p>`;
+  const ame = sim.ames.get(m.id);
+  const lecture = ame !== undefined && genreCerveau === 'vivant' ? lectureAstrale(tirerGenome(ame)) : null;
+  $('astre').textContent = aveugle ? 'cerveau caché' : lecture ? `née sous ${lecture.constellation}` : 'cerveau témoin';
+  $('fait').innerHTML = '';
+  const b = document.createElement('b');
+  b.textContent = maj(d?.raison ?? '…');
+  $('fait').append(b);
+  if (d?.pourquoi && d.pourquoi !== 'sans raison forte' && !aveugle) { const s = document.createElement('span'); s.textContent = ` — ${d.pourquoi}`; $('fait').append(s); }
+  const em = d?.emotions;
+  const fortes = em ? EMOTIONS.filter((k) => em[k] > 0.25).sort((a, c) => em[c] - em[a]).slice(0, 2) : [];
+  $('humeurs').innerHTML = fortes.length
+    ? fortes.map((k) => `<span class="humeur"><i style="background:${HUMEURS[k][1]}"></i>${HUMEURS[k][0]}</span>`).join('')
+    : `<span class="humeur"><i style="background:#8fcf7a"></i>${m.endormie ? 'Endormie' : 'Paisible'}</span>`;
+  const h = sim.monde.heure();
+  $('heure').textContent = `${sim.monde.lumiere() > 0.5 ? '☀' : '☾'} ${hhmm(h)}`;
+  if (!panneauOuvert) return;
+
+  $('titre').textContent = aveugle ? 'Müne' : lecture ? `Müne, née sous ${lecture.constellation}` : 'Müne';
+  $('ame').innerHTML = aveugle
+    ? '<p>Essai à l’aveugle. Regarde-la vivre, joue avec elle, puis dis lequel des deux cerveaux tu crois voir : celui qui apprend, ou le témoin à seuils.</p><p><button class="bouton fort" id="reveler" style="width:100%">Révéler le cerveau</button></p>'
+    : lecture
+    ? `<p>${lecture.bagages.length ? `Ses bagages : elle ${lecture.bagages.join(', elle ')}.` : 'Aucun penchant marqué.'}</p><p>Son défi : ${lecture.defi}.</p><p class="note">Besoin de présence : ${Math.round(m.attention * 100)} sur 100 · habitude de la solitude : ${Math.round(m.accoutumance * 100)} sur 100.</p>`
+    : '<p class="note">Le cerveau témoin n’a pas d’âme : il suit des seuils écrits et n’apprend rien. Il sert de point de comparaison.</p>';
+  let jauges = BESOINS.map((k) => `<div class="jauge"><span>${maj(MOTS[k])}</span><div><i style="width:${Math.round(m.besoins[k] * 100)}%"></i></div><em>${Math.round(m.besoins[k] * 100)}</em></div>`).join('');
+  if (em) jauges += '<p class="note" style="margin-top:10px">Émotions</p>' + EMOTIONS.map((k) => `<div class="jauge"><span>${HUMEURS[k][0]}</span><div><i style="width:${Math.round(em[k] * 100)}%;background:${HUMEURS[k][1]}"></i></div><em>${Math.round(em[k] * 100)}</em></div>`).join('');
+  $('jauges').innerHTML = jauges;
+  const cerveau = sim.cerveau(m.id) as Partial<CerveauVivant> | undefined;
+  const a = cerveau?.apercu?.();
+  $('bilan').textContent = a ? `${a.souvenirs} souvenirs de gestes · ${a.peurs} endroit${a.peurs > 1 ? 's' : ''} qu’elle évite · ${carnet.length} découvertes notées.` : 'Rien à noter : ce cerveau n’apprend pas.';
+  $('carnet').innerHTML = carnet.slice(-40).reverse().map((n) => `<li><time>${hhmm(n.heure)}</time>${n.texte.replace(/</g, '&lt;')}</li>`).join('');
+  $('technique').textContent = `Temps vécu : ${(sim.monde.t / 3600000).toFixed(1)} h · graine ${sim.graine} · âme ${ame ?? '—'} · journal ${sim.journal.taille()} entrées.`;
 };
 
-const avancer = (): void => {
-  const pasAvant = sim.monde.pas;
-  // La main : une entrée par pas au plus, seulement si elle a bougé.
-  if (mainPos !== mainEnvoyee && (!mainPos || !mainEnvoyee || distance(mainPos, mainEnvoyee) > 0.15)) {
-    sim.jouer({ pas: pasAvant, genre: 'main', vers: mainPos });
-    mainEnvoyee = mainPos;
-  }
-  sim.pas();
-  for (const s of sim.monde.sons) ondes.push({ pos: s.pos, ne: performance.now() });
+const ouvrir = (oui: boolean): void => {
+  panneauOuvert = oui;
+  $('panneau').classList.toggle('ouvert', oui);
+  $('voile').classList.toggle('ouvert', oui);
+  if (oui) fiche();
 };
+$('menu').addEventListener('click', () => ouvrir(true));
+$('fermer').addEventListener('click', () => ouvrir(false));
+$('voile').addEventListener('click', () => ouvrir(false));
 
-const boucle = (maintenant: number): void => {
-  const ecoule = Math.min(250, maintenant - dernier);
-  dernier = maintenant;
-  if (!enPause) {
-    reste += (ecoule * vitesse) / PAS_MS;
-    let n = Math.min(Math.floor(reste), 3000);
-    reste -= Math.floor(reste);
-    while (n-- > 0) avancer();
-  }
-  ondes = ondes.filter((o) => maintenant - o.ne < 500);
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.drawImage(decor, 0, 0);
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  dessinerScene(ctx, sim.monde, sim.dernieresDecisions, ondes, maintenant);
-  dessinerLisiereBasse(ctx);
-  fiche();
-  requestAnimationFrame(boucle);
-};
-
-// --- La main : souris et toucher ---
-const position = (e: PointerEvent): Vec2 => {
-  const r = toile.getBoundingClientRect();
-  return versMonde(((e.clientX - r.left) / r.width) * LARGEUR_PX, ((e.clientY - r.top) / r.height) * HAUTEUR_PX + 24);
-};
-toile.addEventListener('pointermove', (e) => { mainPos = position(e); });
-toile.addEventListener('pointerleave', () => { if (!tenu) mainPos = null; });
-toile.addEventListener('pointerdown', (e) => {
-  toile.setPointerCapture(e.pointerId);
-  mainPos = position(e);
-  let proche: string | null = null;
-  let dmin = 1.1;
-  for (const o of sim.monde.objets.values()) {
-    const dd = distance(o.pos, mainPos);
-    if (o.porteur === null && dd < dmin) { dmin = dd; proche = o.id; }
-  }
-  if (proche) {
-    tenu = proche;
-    sim.jouer({ pas: sim.monde.pas, genre: 'main', vers: mainPos });
-    sim.jouer({ pas: sim.monde.pas, genre: 'saisir', objet: proche });
-    mainEnvoyee = mainPos;
-  }
+const VITESSES = [1, 8, 60, 0];
+$('vitesse').addEventListener('click', () => {
+  vitesse = VITESSES[(VITESSES.indexOf(vitesse) + 1) % VITESSES.length]!;
+  $('vitesse').textContent = vitesse === 0 ? '❚❚' : `×${vitesse}`;
+  $('vitesse').classList.toggle('actif', vitesse !== 1);
 });
-toile.addEventListener('pointerup', (e) => {
-  mainPos = position(e);
-  if (tenu) sim.jouer({ pas: sim.monde.pas, genre: 'deplacer', objet: tenu, vers: mainPos });
-  tenu = null;
+$('zoom').addEventListener('click', () => {
+  niveau = niveau < 0 ? 0 : (niveau + 1) % 3;
+  zoomCible = echelle(niveau);
+});
+$('son').addEventListener('click', () => {
+  reveillerLeSon();
+  reglerLeSon(!sonActif());
+  $('son').style.opacity = sonActif() ? '1' : '.45';
+  (document.getElementById('ondes') as unknown as SVGElement).style.display = sonActif() ? '' : 'none';
 });
 
-// --- Commandes ---
-for (const b of document.querySelectorAll<HTMLButtonElement>('[data-vitesse]')) {
-  b.addEventListener('click', () => {
-    vitesse = Number(b.dataset.vitesse);
-    enPause = vitesse === 0;
-    document.querySelectorAll('[data-vitesse]').forEach((x) => x.classList.toggle('actif', x === b));
-  });
-}
+// ───────────────────────── Sauvegarde et absence ─────────────────────────
+
 const message = (texte: string): void => { $('message').textContent = texte; };
-const charger = (s: Sauvegarde): void => {
-  sim = new Simulation(s.graine, fabriquer, s);
-  peindreDecor();
-  message('Partie chargée.');
+const lire = (): { quand: number; sauvegarde: Sauvegarde } | null => {
+  try { const brut = localStorage.getItem(CLE); return brut ? JSON.parse(brut) : null; } catch { return null; }
 };
-$('sauver').addEventListener('click', () => {
-  localStorage.setItem(CLE, JSON.stringify(sim.sauvegarder()));
-  message('Partie sauvegardée dans ce navigateur.');
-});
+const ecrire = (): boolean => {
+  try {
+    sim.journal.alleger(5000);
+    localStorage.setItem(CLE, JSON.stringify({ quand: Date.now(), sauvegarde: sim.sauvegarder() }));
+    return true;
+  } catch { return false; }
+};
+setInterval(() => { if (!rattrapage) ecrire(); }, 30000);
+document.addEventListener('visibilitychange', () => { if (document.hidden && !rattrapage) ecrire(); });
+window.addEventListener('pagehide', () => { if (!rattrapage) ecrire(); });
+
+$('sauver').addEventListener('click', () => message(ecrire() ? 'Partie sauvegardée dans ce navigateur. Elle l’est aussi toute seule, toutes les trente secondes.' : 'Ce navigateur refuse le stockage ici : utilise Exporter.'));
 $('charger').addEventListener('click', () => {
-  const brut = localStorage.getItem(CLE);
-  if (brut) charger(JSON.parse(brut) as Sauvegarde);
-  else message('Aucune sauvegarde dans ce navigateur.');
+  const s = lire();
+  if (s) { installer(new Simulation(s.sauvegarde.graine, fabriquer, s.sauvegarde)); message('Partie chargée.'); } else message('Aucune sauvegarde dans ce navigateur.');
 });
 $('exporter').addEventListener('click', () => {
   const lien = document.createElement('a');
   lien.href = URL.createObjectURL(new Blob([JSON.stringify(sim.sauvegarder())], { type: 'application/json' }));
-  lien.download = `munes-pas-${sim.monde.pas}.json`;
+  lien.download = `munes-${Math.round(sim.monde.t / 3600000)}h.json`;
   lien.click();
   URL.revokeObjectURL(lien.href);
 });
 $<HTMLInputElement>('importer').addEventListener('change', async (e) => {
   const f = (e.target as HTMLInputElement).files?.[0];
-  if (f) charger(JSON.parse(await f.text()) as Sauvegarde);
+  if (!f) return;
+  try { const s = JSON.parse(await f.text()) as Sauvegarde; installer(new Simulation(s.graine, fabriquer, s)); message('Partie importée.'); } catch { message('Ce fichier n’est pas une partie de MÜNES.'); }
+});
+$('ame').addEventListener('click', (e) => {
+  if ((e.target as HTMLElement).id !== 'reveler') return;
+  aveugle = false;
+  document.body.classList.remove('aveugle');
+  message(`C’était le cerveau ${genreCerveau === 'vivant' ? 'vivant, celui qui apprend' : 'témoin, celui à seuils'}.`);
+  fiche();
+});
+$('aveugle').addEventListener('click', () => {
+  aveugle = true;
+  document.body.classList.add('aveugle');
+  genreCerveau = alea() % 2 ? 'vivant' : 'temoin';
+  installer(nouvelle(alea(), alea()));
+  $('temoin').textContent = 'Cerveau témoin';
+  message('Un cerveau a été tiré au sort. Les notes, les humeurs et les jauges sont masquées.');
+  ouvrir(false);
 });
 $('nouvelle').addEventListener('click', () => {
-  sim = nouvelle(Math.floor(performance.now() * 1000) >>> 0);
-  peindreDecor();
-  message(`Nouvelle partie, graine ${sim.graine}.`);
+  aveugle = false;
+  document.body.classList.remove('aveugle');
+  genreCerveau = 'vivant';
+  installer(nouvelle(alea(), alea()));
+  message('Une nouvelle Müne est née : une autre âme, tirée au sort.');
+  ouvrir(false);
+});
+$('temoin').addEventListener('click', () => {
+  aveugle = false;
+  document.body.classList.remove('aveugle');
+  genreCerveau = genreCerveau === 'vivant' ? 'temoin' : 'vivant';
+  installer(nouvelle(alea(), alea()));
+  message(genreCerveau === 'temoin' ? 'Nouvelle partie avec le cerveau témoin, pour comparer.' : 'Nouvelle partie avec le cerveau vivant.');
+  ouvrir(false);
 });
 
+/** Rattrapage d'une absence : la vie continue sans le joueur, puis on lui raconte. */
+let rattrapage: { reste: number; total: number; debut: number } | null = null;
+const PLAFOND_ABSENCE = 6 * 36000;
+const lancerRattrapage = (absenceMs: number): void => {
+  const pas = Math.min(PLAFOND_ABSENCE, Math.floor(absenceMs / PAS_MS));
+  if (pas < 600) return;
+  rattrapage = { reste: pas, total: pas, debut: carnet.length };
+  silencieux = true;
+  const heures = absenceMs / 3600000;
+  $('retourTexte').textContent = `Tu es parti ${heures >= 1 ? `${heures.toFixed(1).replace('.', ',')} h` : `${Math.round(heures * 60)} min`}. Elle a continué de vivre${absenceMs / PAS_MS > PLAFOND_ABSENCE ? ' (seules les six dernières heures sont rejouées dans ce prototype)' : ''}.`;
+  $('retourListe').innerHTML = '';
+  $('retourOk').style.display = 'none';
+  $('retour').classList.add('ouvert');
+};
+const poursuivreRattrapage = (): void => {
+  const r = rattrapage!;
+  const limite = performance.now() + 14;
+  while (r.reste > 0 && performance.now() < limite) { unPas(0); r.reste--; }
+  ($('progres').firstElementChild as HTMLElement).style.width = `${Math.round(100 * (1 - r.reste / r.total))}%`;
+  if (r.reste > 0) return;
+  silencieux = false;
+  rattrapage = null;
+  sim.jouer({ pas: sim.monde.pas, genre: 'horloge', heure: heureLocale() });
+  const vecu = carnet.slice(r.debut);
+  $('retourListe').innerHTML = vecu.length
+    ? vecu.slice(-6).map((n) => `<li>${n.texte.replace(/</g, '&lt;')}</li>`).join('')
+    : '<li>Rien de neuf : elle a mangé, bu, dormi, et t’a peut-être attendu.</li>';
+  $('retourOk').style.display = 'block';
+  avant.clear();
+  const m = sim.monde.munes[0];
+  if (m) { cam.x = m.pos.x; cam.y = m.pos.y; }
+};
+$('retourOk').addEventListener('click', () => $('retour').classList.remove('ouvert'));
+
+// ───────────────────────── La main : souris, doigt, pincement ─────────────────────────
+
+const pointeurs = new Map<number, { x: number; y: number }>();
+let pince: { ecart: number; zoom: number } | null = null;
+const auSol = (e: PointerEvent): Vec2 => versMonde(cam, e.clientX, e.clientY);
+
+const lacher = (pos: Vec2 | null, maintenant: number): void => {
+  if (tenu) {
+    const bref = maintenant - tenu.depuis < 320 && (!pos || distance(pos, tenu.depart) < 0.45);
+    if (bref) {
+      // Tapotement : l'objet reste en place et sonne.
+      sim.jouer({ pas: sim.monde.pas, genre: 'deplacer', objet: tenu.id, vers: tenu.origine });
+      sim.jouer({ pas: sim.monde.pas, genre: 'frapper', objet: tenu.id });
+      secousses.set(tenu.id, maintenant);
+    } else sim.jouer({ pas: sim.monde.pas, genre: 'deplacer', objet: tenu.id, vers: pos ?? tenu.origine });
+  }
+  tenu = null;
+  caresse = null;
+};
+
+toile.addEventListener('pointerdown', (e) => {
+  reveillerLeSon();
+  toile.setPointerCapture(e.pointerId);
+  pointeurs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  const maintenant = performance.now();
+  if (pointeurs.size === 2) {
+    // Deux doigts : on zoome, la main se retire.
+    lacher(null, maintenant);
+    mainPos = null;
+    const [a, b] = [...pointeurs.values()];
+    pince = { ecart: Math.hypot(a!.x - b!.x, a!.y - b!.y), zoom: zoomCible };
+    return;
+  }
+  const pos = auSol(e);
+  mainPos = pos;
+  // Elle, sous le doigt ? Son corps s'élève au-dessus du point où elle se tient.
+  for (const c of sim.monde.munes) {
+    const t = TAILLE[c.stade] ?? 1.25;
+    if (Math.abs(pos.x - c.pos.x) < 0.55 * t && pos.y < c.pos.y + 0.35 && pos.y > c.pos.y - (1.5 * t) / APLAT) { caresse = c.id; return; }
+  }
+  let proche: string | null = null;
+  let dmin = 0.6;
+  for (const o of sim.monde.objets.values()) {
+    if (o.porteur !== null) continue;
+    const dd = Math.hypot(pos.x - o.pos.x, (pos.y - o.pos.y) * APLAT + 0.12);
+    if (dd < dmin) { dmin = dd; proche = o.id; }
+  }
+  if (proche) {
+    tenu = { id: proche, origine: { ...sim.monde.objets.get(proche)!.pos }, depuis: maintenant, depart: pos };
+    sim.jouer({ pas: sim.monde.pas, genre: 'main', vers: pos });
+    sim.jouer({ pas: sim.monde.pas, genre: 'saisir', objet: proche });
+    mainEnvoyee = pos;
+  }
+});
+toile.addEventListener('pointermove', (e) => {
+  if (pointeurs.has(e.pointerId)) pointeurs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pince && pointeurs.size === 2) {
+    const [a, b] = [...pointeurs.values()];
+    niveau = -1;
+    zoomCible = borne(pince.zoom * (Math.hypot(a!.x - b!.x, a!.y - b!.y) / pince.ecart), echelle(2) * 0.9, echelle(0) * 1.5);
+    return;
+  }
+  if (e.pointerType !== 'mouse' && !pointeurs.has(e.pointerId)) return;
+  mainPos = auSol(e);
+});
+const fin = (e: PointerEvent): void => {
+  const etait = pointeurs.size;
+  pointeurs.delete(e.pointerId);
+  if (pince) { if (pointeurs.size < 2) pince = null; if (etait === 2) return; }
+  const pos = auSol(e);
+  lacher(pos, performance.now());
+  // Un doigt qui se lève retire la main ; la souris, elle, reste au-dessus de la scène.
+  mainPos = e.pointerType === 'mouse' ? pos : null;
+};
+toile.addEventListener('pointerup', fin);
+toile.addEventListener('pointercancel', fin);
+toile.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && !tenu) mainPos = null; });
+toile.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  niveau = -1;
+  zoomCible = borne(zoomCible * Math.exp(-e.deltaY * 0.0015), echelle(2) * 0.9, echelle(0) * 1.5);
+}, { passive: false });
+toile.addEventListener('contextmenu', (e) => e.preventDefault());
+
+// ───────────────────────── Boucle ─────────────────────────
+
+let derniereFiche = 0;
+const boucle = (maintenant: number): void => {
+  const ecoule = Math.min(250, maintenant - dernier);
+  dernier = maintenant;
+  if (rattrapage) poursuivreRattrapage();
+  else if (vitesse > 0) {
+    reste += (ecoule * vitesse) / PAS_MS;
+    let n = Math.min(Math.floor(reste), 1200);
+    reste -= Math.floor(reste);
+    while (n-- > 0) unPas(maintenant);
+  }
+  dessiner(maintenant, vitesse === 1 && !rattrapage ? reste : 1);
+  if (maintenant - derniereFiche > 200) { derniereFiche = maintenant; fiche(); }
+  requestAnimationFrame(boucle);
+};
+
+// Démarrage : reprendre la partie gardée par ce navigateur, sinon faire naître une Müne.
+mesurer();
+const gardee = lire();
+if (gardee) {
+  try {
+    installer(new Simulation(gardee.sauvegarde.graine, fabriquer, gardee.sauvegarde));
+    lancerRattrapage(Date.now() - gardee.quand);
+    if (!rattrapage) sim.jouer({ pas: sim.monde.pas, genre: 'horloge', heure: heureLocale() });
+  } catch { installer(nouvelle(alea(), alea())); }
+} else installer(nouvelle(alea(), alea()));
+cam.e = zoomCible;
+
 // Accès pour les essais d'affichage.
-(window as unknown as { munes: unknown }).munes = { get sim() { return sim; }, avancer: (n: number) => { for (let i = 0; i < n; i++) avancer(); } };
+(window as unknown as { munes: unknown }).munes = {
+  get sim() { return sim; },
+  avancer: (n: number) => { for (let i = 0; i < n; i++) unPas(performance.now()); },
+  partie: (graine: number, ame: number, genre = 'vivant') => { genreCerveau = genre; installer(nouvelle(graine, ame)); },
+  vue: (n: number) => { niveau = n; zoomCible = echelle(n); cam.e = zoomCible; },
+  heure: (h: number) => sim.jouer({ pas: sim.monde.pas, genre: 'horloge', heure: h }),
+  cam,
+};
 
 requestAnimationFrame(boucle);

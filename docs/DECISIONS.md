@@ -100,3 +100,34 @@ décision plus ancienne, la plus récente prime.
 
 - 2D ou 3D pour le rendu en facettes, à trancher à J1.
 - Le montant du plafond quotidien de dépense pour l'API (proposition : 0,10 € par jour).
+
+## 4 décembre 2026 — J1a
+
+- **Passage à J1 demandé par Flo** avant la porte de J0 : le jeu était trop simple, la créature trop
+  statique, le rendu trop pauvre. La porte de J0 reste due.
+- **Deux dimensions pour J1.** Dessin à facettes sur une toile, net à tout zoom. La 3D reste ouverte
+  pour plus tard ; rien dans la simulation n'en dépend.
+- **Plein écran, portrait et paysage.** La caméra suit la Müne. Trois vues et un zoom libre.
+- **Le doigt est la main.** Appuyer sur un objet et glisser le déplace ; un tapotement bref le fait
+  sonner ; appuyer sur la Müne la caresse ; deux doigts zooment.
+- **Jour et nuit sur l'horloge réelle** : à chaque ouverture, l'heure du jeu rejoint celle du joueur.
+- **Volonté : forme à un geste d'abord.** Le plan sur plusieurs gestes vient à l'étape suivante.
+  C'est un écart avec « volonté complète dès J1 » : il est assumé pour montrer vite un cerveau qui
+  apprend, et noté comme dette.
+- **Instincts : des souvenirs peu sûrs**, qui pèsent comme trois expériences et se diluent. Aucun
+  instinct n'est une règle.
+- **Un besoin tombé à zéro pendant un geste ne dément pas ce qu'elle croyait** : sinon, boire sans
+  soif lui apprendrait que boire ne sert à rien.
+- **Pour un moment qui dure (repos, sommeil), seul ce qui s'améliore s'apprend** : la faim qui monte
+  pendant qu'elle dort est le temps qui passe, pas un effet du sommeil.
+- **Crainte et désagrément de lieu** : même mécanisme, deux forces. La peur s'apprend d'un coup ; se
+  mouiller ne rebute que celles qui n'aiment pas l'eau. Les deux s'éteignent quand elle repasse sans mal.
+- **Pas d'attribution tardive pour l'instant** : essayée, retirée, elle créait de fausses croyances.
+- **L'ennui pèse comme un besoin** : se poser l'aggrave, explorer du neuf ou jouer le soulage. C'est
+  lui qui la met en mouvement quand rien ne presse, et c'est le signal donné au joueur.
+- **Journal allégé dans la page** : les 5 000 dernières entrées sont gardées, les numéros ne changent pas.
+- **Absence** : rejouée au pas fin, plafonnée à six heures en attendant le pas grossier.
+- **Essai à l'aveugle dans la page** : cerveau tiré au sort, notes et humeurs masquées.
+
+Toujours ouvert : montant du plafond quotidien d'interface de langage (proposition 0,10 €).
+
