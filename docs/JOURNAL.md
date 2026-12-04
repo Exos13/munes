@@ -97,6 +97,12 @@ et s'installe dans la solitude. Non mesuré : l'effet réel de visites quotidien
 5. Passage des âges, loi de couverture.
 6. Pas grossier hors écran et scène d'arrivée.
 
+### Page publiée pour jouer sans installer
+
+`npm run build`, puis publier `dist/index.html` et `dist/assets/*.js` sur l'artefact « MÜNES — J0 »
+(identifiant `6c7cf54a-30c4-426e-917b-91eb405852d1`). Dans cette page publiée, le bouton Exporter ne
+peut pas télécharger de fichier. Non vérifié à l'écran dans la page publiée, seulement en local.
+
 ### Porte de J0
 
 Une vie de trente minutes rejouée à l'identique. Dix pas par seconde tenus sur téléphone.
