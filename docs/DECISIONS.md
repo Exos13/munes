@@ -146,3 +146,15 @@ Toujours ouvert : montant du plafond quotidien d'interface de langage (propositi
   voir un programme. L'écran garde son humeur et sa relation au joueur.
 - **Glisser sur le sol promène la vue** ; la main reste posée où le doigt a touché.
 
+## 4 décembre 2026, nuit — J1c
+
+- **Le monde doit poser des problèmes.** Les fruits ne tombent plus tout seuls : il faut secouer le
+  buisson, et un outil long et rigide le fait bien mieux que les mains. Une Müne seule doit pouvoir
+  se nourrir sans outil, mal : la détresse n'est pas un ressort de jeu.
+- **Le joueur peut secouer le buisson** : c'est sa façon de nourrir et de montrer.
+- **Le plan regarde trois gestes d'avance au plus**, sur des valeurs apprises, par deux
+  enchaînements écrits (ce qu'un geste fait apparaître ; ce qu'une chose en main permettra au buisson).
+  Écart assumé avec un planificateur général.
+- **Un geste peut être retenu pour ce qu'il fait apparaître**, pas seulement pour ce qu'il change en elle.
+- **Le retour d'absence ne bloque jamais** : bouton présent d'emblée, six secondes au plus, le reste est sauté.
+

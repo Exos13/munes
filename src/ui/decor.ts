@@ -510,8 +510,8 @@ export const dessinerNid = (c: Ctx, l: Lieu, devant: boolean): void => {
 };
 
 /** Le buisson à fruits : des masses de feuilles à facettes. */
-export const dessinerBuisson = (c: Ctx, l: Lieu, t: number): void => {
-  const x = l.pos.x;
+export const dessinerBuisson = (c: Ctx, l: Lieu, t: number, secousse = 0): void => {
+  const x = l.pos.x + Math.sin(t * 0.07) * 0.07 * secousse;
   const y = l.pos.y * APLAT;
   const r = l.rayon;
   ombre(c, x + 0.2, l.pos.y + 0.25, r * 1.2, 0.32);
@@ -534,6 +534,21 @@ export const dessinerBuisson = (c: Ctx, l: Lieu, t: number): void => {
       poly(c, [cx, cy, a[0], a[1], b[0], b[1]], haut ? (gauche ? '#7cc05a' : '#5fa64d') : gauche ? '#4b8f45' : '#33703a');
     }
   });
+  // Les fruits encore accrochés : on les voit, mais ils sont hors d'atteinte.
+  const places: [number, number][] = [[-0.55, -1.0], [0.6, -1.15], [0.05, -1.75], [-0.1, -0.75]];
+  for (let k = 0; k < Math.min(4, l.fruits ?? 0); k++) {
+    const fx = x + places[k]![0] * r * 0.8;
+    const fy = y + places[k]![1] * r * 0.8 + Math.sin(t * 0.09 + k) * 0.04 * secousse;
+    c.strokeStyle = '#3d6b34';
+    c.lineWidth = 0.03;
+    c.beginPath();
+    c.moveTo(fx, fy - 0.22);
+    c.lineTo(fx, fy - 0.1);
+    c.stroke();
+    poly(c, [fx - 0.15, fy, fx - 0.08, fy - 0.14, fx + 0.08, fy - 0.14, fx + 0.15, fy, fx + 0.08, fy + 0.13, fx - 0.08, fy + 0.13], '#d9483a');
+    poly(c, [fx - 0.15, fy, fx - 0.08, fy - 0.14, fx + 0.08, fy - 0.14, fx, fy - 0.02], '#f58a5a');
+    poly(c, [fx - 0.09, fy - 0.07, fx - 0.04, fy - 0.11, fx - 0.02, fy - 0.04], '#ffd9b8');
+  }
 };
 
 /** La source : quelques pierres et un filet d'eau. */

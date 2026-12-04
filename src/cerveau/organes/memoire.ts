@@ -32,9 +32,12 @@ export type Trace = {
   dernier: number;
   /** Vrai pour un savoir de naissance, que l'expérience remplace vite. */
   instinct: boolean;
+  /** Ce que ce geste a fait apparaître près d'elle : les propriétés visibles de la chose. */
+  produit?: number[];
+  manques?: number;
 };
 
-export type Rappel = { delta: number[]; agrement: number; confiance: number; reussite: number; proche: Trace | null };
+export type Rappel = { delta: number[]; agrement: number; confiance: number; reussite: number; proche: Trace | null; produit: number[] | null };
 
 /** Lassitude d'une trace à l'instant t : elle retombe de moitié en trois minutes et demie environ. */
 export const lassitudeDe = (tr: Trace | null, t: number): number => (tr ? tr.lassitude * Math.exp(-(t - tr.dernier) / 300000) : 0);
@@ -62,7 +65,10 @@ export class Memoire {
     if (!v) {
       const a = this.alphabet;
       let cible: HV;
-      if (r.type === 'objet' && r.props) cible = superposer(VISIBLES.map((p, i) => lier(a.symbole(`prop:${p}`), a.niveau(p, r.props![i]!))));
+      const choses = (): HV => superposer(VISIBLES.map((p, i) => lier(a.symbole(`prop:${p}`), a.niveau(p, r.props![i]!))));
+      if (r.type === 'objet' && r.props) cible = choses();
+      // Un geste sur un lieu avec quelque chose en main : le lieu, lié à ce qu'elle tient. Deux outils qui se ressemblent se valent.
+      else if (r.props) cible = lier(a.symbole(`${r.type}:${r.genre ?? ''}`), choses());
       else cible = a.symbole(`${r.type}:${r.genre ?? ''}`);
       // L'état d'un objet porté (plein, vide) en fait une autre expérience.
       if (r.type === 'objet' && r.genre) cible = lier(cible, a.symbole(`etat:${r.genre}`));
@@ -81,6 +87,8 @@ export class Memoire {
     let poids = 0;
     let echecs = 0;
     let proche: Trace | null = null;
+    let produit: number[] | null = null;
+    let voisin = 0;
     for (const tr of this.traces) {
       const s = this.proximite(r, tr.recette);
       if (s < 0.45) continue;
@@ -91,15 +99,39 @@ export class Memoire {
       agrement += w * tr.agrement;
       echecs += w * tr.echecs;
       if (s > 0.9) proche = tr;
+      if (tr.produit && s > 0.55 && s > voisin) { voisin = s; produit = tr.produit; }
     }
     if (poids > 0) {
       for (let k = 0; k < 9; k++) delta[k]! /= poids;
       agrement /= poids;
       echecs /= poids;
     }
-    const rappel = { delta, agrement, confiance: poids / (poids + 0.4), reussite: 1 - echecs, proche };
+    const rappel = { delta, agrement, confiance: poids / (poids + 0.4), reussite: 1 - echecs, proche, produit };
     this.rappels.set(cle, rappel);
     return rappel;
+  }
+
+  /** Retient ce qu'un geste a fait apparaître. Rend vrai si c'est la première fois. */
+  noterProduit(r: Recette, props: number[]): boolean {
+    for (const tr of this.traces) {
+      if (this.proximite(r, tr.recette) <= 0.9) continue;
+      const premiere = !tr.produit;
+      tr.produit = props;
+      delete tr.manques;
+      this.rappels.clear();
+      return premiere;
+    }
+    return false;
+  }
+
+  /** Le geste a réussi sans rien faire apparaître : au bout de trois fois, elle n'y croit plus. */
+  dementirProduit(r: Recette): void {
+    for (const tr of this.traces) {
+      if (!tr.produit || this.proximite(r, tr.recette) <= 0.9) continue;
+      tr.manques = (tr.manques ?? 0) + 1;
+      if (tr.manques >= 3) { delete tr.produit; delete tr.manques; this.rappels.clear(); }
+      return;
+    }
   }
 
   /** Ajoute à une trace ce qui a suivi le geste : une conséquence tardive, attribuée après coup. */

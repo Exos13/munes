@@ -89,4 +89,27 @@ describe('Grille du vivant', () => {
     const ecart = Math.abs((a.effets.get('frapper') ?? 0) - (c.effets.get('frapper') ?? 0)) + Math.abs((a.effets.get('remplir') ?? 0) - (c.effets.get('remplir') ?? 0));
     expect(ecart).toBeGreaterThan(50);
   });
+
+  it('balayage : trois autres âmes vivent douze heures sans détresse', () => {
+    for (const ame of [1, 2, 5]) {
+      const s = new Simulation(1000 + ame, fabriquer);
+      s.ajouterMune('mune-1', 'jeune', { x: 20, y: 14 }, 'vivant', undefined, ame);
+      let faim = 0;
+      let soif = 0;
+      let froid = 0;
+      let mange = 0;
+      for (let i = 0; i < 12 * 36000; i++) {
+        s.pas();
+        const b = s.monde.munes[0]!.besoins;
+        if (b.faim > 0.9) faim++;
+        if (b.soif > 0.9) soif++;
+        if (b.chaleur > 0.9) froid++;
+      }
+      for (const e of s.journal.exporter()) if (e.genre === 'effet' && e.detail.geste === 'manger') mange++;
+      console.log(`BALAYAGE âme ${ame} · minutes au-dessus de 0,9 : faim ${Math.round(faim / 600)}, soif ${Math.round(soif / 600)}, froid ${Math.round(froid / 600)} · repas ${mange}`);
+      expect(faim / 600).toBeLessThan(45);
+      expect(soif / 600).toBeLessThan(45);
+      expect(mange).toBeGreaterThan(2);
+    }
+  });
 });

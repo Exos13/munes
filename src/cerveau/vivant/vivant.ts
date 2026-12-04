@@ -110,6 +110,8 @@ export type EtatVivant = {
   balade: Vec2 | null;
   palier: number;
   nourrie: boolean;
+  apparu: { props: number[]; genre: string } | null;
+  idee: boolean;
 };
 
 type Route = { dest: Vec2; pas: number; points: Vec2[] };
@@ -125,6 +127,10 @@ const parDuree = (g: Geste): boolean => g === 'attendre' || g === 'dormir';
 const TENUE: Partial<Record<Geste, number>> = { manger: 25, boire: 20, prendre: 6, poser: 6, toucher: 10, verser: 10, remplir: 12, soulager: 30 };
 /** Gestes qui occupent : ils soulagent l'ennui. Manger ou boire ne distraient pas. */
 const JEUX = new Set<Geste>(['frapper', 'prendre', 'poser', 'toucher', 'verser', 'remplir']);
+/** Secouer le buisson sans rien tenir : la même expérience qu'avec un outil, mais « rien » en main. */
+const MAINS_NUES = [0, 0, 0, 0, 0, 0, 0, 0];
+/** Chance de réussir en s'y reprenant à trois fois. */
+const obstinee = (chance: number): number => 1 - (1 - chance) ** 3;
 const zone = (p: Vec2): number => Math.min(9, Math.max(0, Math.floor(p.x / 4))) + 10 * Math.min(6, Math.max(0, Math.floor(p.y / 4)));
 
 const NOMS: Partial<Record<Geste, [string, string]>> = {
@@ -190,6 +196,9 @@ export class CerveauVivant implements Cerveau {
   private balade: Vec2 | null = null;
   private palier = 0;
   private nourrie = false;
+  /** Une chose qu'elle n'avait jamais vue vient d'apparaître près d'elle pendant son geste. */
+  private apparu: { props: number[]; genre: string } | null = null;
+  private idee = false;
 
   constructor(graine: number, etat?: EtatVivant, private reglages: Reglages = { vecteurs: true, curiosite: true }) {
     this.graine = etat?.graine ?? graine;
@@ -235,6 +244,8 @@ export class CerveauVivant implements Cerveau {
       this.balade = e.balade;
       this.palier = e.palier;
       this.nourrie = e.nourrie;
+      this.apparu = e.apparu ?? null;
+      this.idee = e.idee ?? false;
     }
   }
 
@@ -258,6 +269,11 @@ export class CerveauVivant implements Cerveau {
     m.inscrire({ geste: 'dormir', type: 'rien', genre: 'ici' }, d({ sommeil: -0.007 }), 0, true, 0, true);
     m.inscrire({ geste: 'soulager', type: 'rien', genre: 'ailleurs' }, d({ vessie: -0.6, intestin: -0.6 }), 0, true, 0, true);
     m.inscrire({ geste: 'appeler', type: 'rien', genre: 'ici' }, d({ contact: -0.1 }), 0, true, 0, true);
+    // Voir des fruits là-haut et secouer : elle le tente d'instinct, sans grand espoir. L'outil, lui, se découvre.
+    m.inscrire({ geste: 'frapper', type: 'lieu', genre: 'buisson', props: MAINS_NUES }, d({}), 0, true, 0, true);
+    const secouer = m.traces[m.traces.length - 1]!;
+    secouer.echecs = 0.85;
+    secouer.produit = fruit;
     if (stade === 'bebe') return;
     m.inscrire({ geste: 'boire', type: 'lieu', genre: 'bassin' }, d({ soif: -0.35, vessie: 0.25 }), 0, true, 0, true);
     m.inscrire({ geste: 'boire', type: 'lieu', genre: 'source' }, d({ soif: -0.35, vessie: 0.25 }), 0, true, 0, true);
@@ -282,8 +298,11 @@ export class CerveauVivant implements Cerveau {
     const vus = new Set<string>();
     for (const o of p.objets) {
       vus.add(o.id);
-      if (!this.objets.has(o.id)) this.nouveautes++;
       const props = VISIBLES.map((k) => Math.round(o.props[k] * 10) / 10);
+      if (!this.objets.has(o.id)) {
+        this.nouveautes++;
+        if (this.envie?.phase === 'geste' && dist(o.pos, ici) < 4) this.apparu = { props, genre: o.genre };
+      }
       this.objets.set(o.id, { pos: o.pos, genre: o.genre, props, sorte: props.join(','), porteur: o.porteur });
     }
     if (p.soi.porte) {
@@ -349,8 +368,15 @@ export class CerveauVivant implements Cerveau {
         dd = Math.abs(Math.atan2(Math.sin(dd), Math.cos(dd)));
         if (dd < ecart) { ecart = dd; source = o.id; }
       }
+      // Le buisson qu'on secoue bruisse aussi.
+      for (const l of p.lieux) {
+        if (l.genre !== 'buisson') continue;
+        let dd = Math.atan2(l.pos.y - ici.y, l.pos.x - ici.x) - a;
+        dd = Math.abs(Math.atan2(Math.sin(dd), Math.cos(dd)));
+        if (dd < ecart + 0.2 && dist(l.pos, ici) < 9) source = l.id;
+      }
       if (source && this.compte - this.mainPas < 30) this.interets.set(source, { pas: this.compte, frappe: true });
-      this.attirer(source ? this.objets.get(source)!.pos : this.son.vers, source, 7, 'dresse les antennes', 'bruit');
+      this.attirer(source ? this.objets.get(source)?.pos ?? this.lieux.get(source)?.pos ?? this.son.vers : this.son.vers, source, 7, 'dresse les antennes', 'bruit');
     }
     this.ignoreSon = false;
   }
@@ -467,6 +493,16 @@ export class CerveauVivant implements Cerveau {
         const dest = d <= bord ? null : { x: l.pos.x + ((ici.x - l.pos.x) / d) * bord, y: l.pos.y + ((ici.y - l.pos.y) / d) * bord };
         faire({ geste: 'boire', type: 'lieu', genre: l.genre }, l.genre === 'bassin' ? 'au bassin' : 'à la source', dest, 0.3, 1, { regard: l.id });
       }
+      if (l.genre === 'buisson' && (l.fruits ?? 0) > 0) {
+        // Les fruits sont là-haut : il faut secouer. Avec ce qu'elle tient, ou à mains nues.
+        const d = dist(l.pos, ici) || 1;
+        const bord = l.rayon + 0.7;
+        const dest = d <= bord + 0.2 ? null : { x: l.pos.x + ((ici.x - l.pos.x) / d) * bord, y: l.pos.y + ((ici.y - l.pos.y) / d) * bord };
+        const tenu = p.soi.porte ? this.objets.get(p.soi.porte.id) : undefined;
+        faire({ geste: 'frapper', type: 'lieu', genre: 'buisson', props: tenu ? tenu.props : MAINS_NUES }, tenu ? `avec ${tenu.genre}` : 'à mains nues', dest, 0.3, 4 * tempo, {
+          cible: l.id, regard: l.id, noms: ['va secouer le buisson', 'secoue le buisson'],
+        });
+      }
       if (l.genre === 'nid') {
         faire({ geste: 'attendre', type: 'lieu', genre: 'nid' }, 'au nid', l.pos, 0.8, 600 + Math.round(2400 * Math.max(p.soi.besoins.chaleur, p.soi.besoins.securite)), { regard: l.id, noms: ['rentre au nid', 'reste au nid'] });
         faire({ geste: 'dormir', type: 'lieu', genre: 'nid' }, 'au nid', l.pos, 0.8, this.dureeSommeil(), { regard: l.id, noms: ['va dormir au nid', 'dort au nid'] });
@@ -566,8 +602,11 @@ export class CerveauVivant implements Cerveau {
     else if (e.recette.genre === 'pres') ennuiApres = borne(ennui - 0.14 * lasse);
     else if (geste === 'aller') ennuiApres = borne(ennui - (0.2 + 0.45 * (e.dest ? 1 - this.familier[zone(e.dest)]! : 0)) * lasse);
     else if (JEUX.has(geste) && r.reussite > 0.3) ennuiApres = borne(ennui - 0.22 * lasse);
-    gain += (0.2 + 0.3 * g.temperament.curiosite) * (ennui * ennui - ennuiApres * ennuiApres);
-    const plaisir = r.confiance * r.agrement * 0.5 * lasse * (1 + 2 * ennui);
+    // La nuit, plaisirs, curiosité et ennui pèsent moins : c'est l'heure de dormir.
+    const nuit = 1 - p.lumiere;
+    gain += (0.2 + 0.3 * g.temperament.curiosite) * (ennui * ennui - ennuiApres * ennuiApres) * (1 - 0.7 * nuit);
+    if (geste === 'dormir') gain += 0.05 * nuit;
+    const plaisir = r.confiance * r.agrement * 0.5 * lasse * (1 + 2 * ennui) * (1 - 0.6 * nuit);
     let curiosite = 0;
     if (this.reglages.curiosite && !parDuree(e.recette.geste) && !p.soi.endormie) {
       curiosite = g.temperament.curiosite * (1 - r.confiance) * (0.03 + 0.15 * ennui + 0.25 * this.besoinSansRemede) * lasse;
@@ -579,6 +618,19 @@ export class CerveauVivant implements Cerveau {
     const interet = e.cible ? this.interets.get(e.cible) : undefined;
     if (interet && !p.soi.endormie && this.compte - interet.pas < 1800) {
       curiosite += (0.05 + 0.09 * this.confiance) * (1 - (this.compte - interet.pas) / 1800) * (interet.frappe && geste === 'frapper' ? 2 : 1);
+    }
+
+    curiosite *= 1 - 0.5 * nuit;
+    // Affamée devant des fruits hors d'atteinte, elle essaie ce qu'elle n'a pas encore essayé : c'est ainsi qu'on trouve un outil.
+    if (e.recette.type === 'lieu' && geste === 'frapper' && b.faim > 0.55) curiosite += 0.35 * b.faim * b.faim * (1 - r.confiance) * lasse;
+
+    // Voir plus loin que le geste : ce qu'il fait apparaître, ou ce qu'il permettra une fois la chose en main.
+    let suite = 0;
+    if (!p.soi.endormie) {
+      // Secouer peut se recommencer : elle compte sur trois essais, pas sur un seul.
+      if (r.produit && geste !== 'aller' && !parDuree(geste)) suite = 0.9 * r.confiance * (e.recette.type === 'lieu' ? obstinee(r.reussite) : r.reussite) * this.valeurDeManger(r.produit);
+      else if (geste === 'prendre' && e.recette.props && e.dest) suite = 0.9 * sur * this.valeurDuBuisson(e.recette.props, e.dest);
+      if (suite > 0.02 && soulage) soulage[0] = Math.max(soulage[0]!, 0.1);
     }
 
     let cout = d * 0.004 * (1 + 1.5 * f) * (1.6 - 0.6 * p.lumiere);
@@ -595,12 +647,12 @@ export class CerveauVivant implements Cerveau {
     // On ne s'installe pas les pieds dans l'eau.
     const trempe = !e.dest && p.soi.mouille >= 1 && e.recette.type !== 'main' ? 0.3 : 0;
     if (geste === 'attendre') cout += trempe;
-    else if (geste === 'dormir') cout += trempe + 0.12 * Math.max(0, 1 - b.sommeil / 0.3);
+    else if (geste === 'dormir') cout += trempe + 0.12 * Math.max(0, 1 - b.sommeil / 0.3) * (1 - 0.85 * nuit) + (b.sommeil < 0.6 ? 0.1 * p.lumiere : 0);
     else if (geste === 'poser') cout += 0.04 + 0.06 * g.pref.porter;
-    else cout += e.recette.genre === 'pres' ? 0.008 : geste === 'aller' ? 0.03 : geste === 'soulager' ? 0.03 : 0.06;
+    else cout += e.recette.genre === 'pres' ? 0.008 : geste === 'aller' || geste === 'soulager' || suite > 0.02 ? 0.03 : 0.06;
     e.attendu = r.delta;
     e.confiance = r.confiance;
-    e.attrait = gain + plaisir + curiosite;
+    e.attrait = gain + plaisir + curiosite + suite;
     e.score = e.attrait - cout;
 
     // La cause, en clair : le besoin que cette envie soulage le plus, sinon le plaisir ou la curiosité.
@@ -615,7 +667,31 @@ export class CerveauVivant implements Cerveau {
     else if (curiosite > 0.01) e.pourquoi = r.confiance < 0.2 ? 'curiosité : jamais essayé' : 'curiosité';
     else if (fApres < f) e.pourquoi = `lassitude ${f.toFixed(2)}`;
     else e.pourquoi = 'sans raison forte';
+    if (suite > 0.03 && suite >= Math.max(part, plaisir, curiosite)) e.pourquoi = geste === 'prendre' ? 'pour secouer le buisson' : 'pour faire tomber un fruit';
     return e.score;
+  }
+
+  /** Ce que vaudrait, là, de manger une chose de cette sorte : d'après ce qu'elle en sait et sa faim du moment. */
+  private valeurDeManger(props: number[]): number {
+    const r = this.memoire.rappeler({ geste: 'manger', type: 'objet', props });
+    const b = this.p!.soi.besoins;
+    let gain = 0;
+    for (let i = 0; i < 9; i++) {
+      const maintenant = b[ORDRE[i]!];
+      const apres = borne(maintenant + r.delta[i]!);
+      gain += this.poids(i) * (maintenant * maintenant - apres * apres);
+    }
+    return Math.max(0, gain * r.confiance * r.reussite);
+  }
+
+  /** Ce que vaudrait de secouer le buisson en tenant une chose de cette sorte, partie de là où est la chose. */
+  private valeurDuBuisson(props: number[], depuis: Vec2): number {
+    const l = this.lieu('buisson');
+    if (!l || (l.fruits ?? 0) <= 0) return 0;
+    const avec = this.memoire.rappeler({ geste: 'frapper', type: 'lieu', genre: 'buisson', props });
+    if (!avec.produit) return 0;
+    // Si les mains suffisaient, secouer tout de suite l'emporterait de lui-même : aller chercher un outil coûte un détour.
+    return Math.max(0, 0.9 * avec.confiance * obstinee(avec.reussite) * this.valeurDeManger(avec.produit) - dist(depuis, l.pos) * 0.004);
   }
 
   private coutMarche(): number {
@@ -649,6 +725,11 @@ export class CerveauVivant implements Cerveau {
     else elue.elan = Math.round(3 + 9 * (1 - this.eveil));
     elue.plafond = haut;
     this.envie = elue;
+    this.apparu = null;
+    if (!this.idee && elue.pourquoi === 'pour secouer le buisson') {
+      this.idee = true;
+      this.notes.push(`a une idée : prendre ${elue.quoi} pour secouer le buisson`);
+    }
   }
 
   /** Le plus fort besoin que rien de connu ne soulage : il la rend inquiète et la pousse à chercher. */
@@ -835,7 +916,7 @@ export class CerveauVivant implements Cerveau {
         return this.rendre('attendre', 'ne trouve rien à manger ici', { vers: this.regarderAutour(0) });
       }
       // Arrivée. Ce qu'elle venait chercher est-il encore là ?
-      if (e.cible && p.soi.porte?.id !== e.cible && !p.objets.some((o) => o.id === e.cible && (o.porteur === null || (e.dansLaMain && o.porteur === 'joueur')))) {
+      if (e.cible && e.recette.type === 'objet' && p.soi.porte?.id !== e.cible && !p.objets.some((o) => o.id === e.cible && (o.porteur === null || (e.dansLaMain && o.porteur === 'joueur')))) {
         this.objets.delete(e.cible);
         this.envie = null;
         this.dernier = 'rien';
@@ -851,7 +932,7 @@ export class CerveauVivant implements Cerveau {
     switch (g) {
       case 'frapper': {
         const tempo = 4 + Math.round(this.genome.pref.aigu * 4);
-        if (n % tempo === 0) return this.rendre('frapper', nom, { cible: e.cible, regard: e.regard });
+        if (n % tempo === 0 && !(e.recette.type === 'lieu' && e.reussites > 0)) return this.rendre('frapper', nom, { cible: e.cible, regard: e.regard });
         return this.rendre('attendre', nom, { regard: e.regard });
       }
       case 'attendre': {
@@ -966,7 +1047,7 @@ export class CerveauVivant implements Cerveau {
     this.palier = palier;
     const calme = Math.max(b.faim, b.soif, b.vessie, b.intestin, b.chaleur, b.securite) < 0.5;
     if (p.soi.endormie) em.ennui = borne(em.ennui - 1 / 2000);
-    else em.ennui = borne(em.ennui + (this.dernier === 'geste' && e && parDuree(e.recette.geste) ? (calme ? 1 / 500 : 0) : -1 / 3000) - plaisir * 3 - mieux);
+    else em.ennui = borne(em.ennui + (this.dernier === 'geste' && e && parDuree(e.recette.geste) ? (calme ? (0.25 + 0.75 * p.lumiere) / 500 : 0) : -1 / 3000) - plaisir * 3 - mieux);
 
     // Le danger s'apprend d'un coup et s'oublie lentement, plus vite si elle repasse sans mal.
     if (ef.evenement) {
@@ -1020,7 +1101,9 @@ export class CerveauVivant implements Cerveau {
     let fini = e.pasGeste >= e.duree;
     if (geste === 'dormir' && b.sommeil < 0.04) fini = true;
     if (geste === 'appeler' && p.acteurs.some((a) => a.genre === 'main')) fini = e.pasGeste >= e.duree + 250;
-    if (e.echecs > 0) fini = true;
+    // Un fruit est tombé : elle s'arrête de secouer, le temps de le voir.
+    if (e.recette.type === 'lieu' && geste === 'frapper') { if (e.reussites > 0 && e.duree > e.pasGeste + 4) e.duree = e.pasGeste + 4; }
+    else if (e.echecs > 0) fini = true;
     if (fini) this.conclure(false);
   }
 
@@ -1052,6 +1135,11 @@ export class CerveauVivant implements Cerveau {
     // Un besoin tombé à zéro ne dit pas tout ce que le geste aurait pu combler.
     const auFond = this.apres.map((v, i) => v <= 0.001 && delta[i]! < 0);
     const nouvelle = this.memoire.inscrire(e.recette, delta, Math.min(1, agrement), reussi, p.t, false, auFond);
+    if (reussi && this.apparu && !duree && g !== 'aller' && g !== 'manger') {
+      if (this.memoire.noterProduit(e.recette, this.apparu.props)) this.notes.push(`comprend : ${e.verbe}${e.quoi ? ` (${e.quoi})` : ''} → fait tomber : ${this.apparu.genre}`);
+    }
+    else if (reussi && !this.apparu && !duree) this.memoire.dementirProduit(e.recette);
+    this.apparu = null;
     const sorte = g === 'aller' ? `aller:${e.recette.genre}` : g;
     const lg = this.lasGeste.get(sorte);
     this.lasGeste.set(sorte, { n: (lg ? lg.n * Math.exp(-(p.t - lg.t) / 600000) : 0) + 1, t: p.t });
@@ -1089,7 +1177,7 @@ export class CerveauVivant implements Cerveau {
       mouilleAvant: this.mouilleAvant, besoinSansRemede: this.besoinSansRemede, lasGeste: [...this.lasGeste], route: this.route, cachettes: this.cachettes, fuite: this.fuite,
       confiance: this.confiance, eveil: this.eveil, mainAvant: this.mainAvant, mainPas: this.mainPas, interets: [...this.interets],
       attention: this.attention, attDernier: this.attDernier, allureCourante: this.allureCourante, balade: this.balade,
-      palier: this.palier, nourrie: this.nourrie,
+      palier: this.palier, nourrie: this.nourrie, apparu: this.apparu, idee: this.idee,
     };
   }
 

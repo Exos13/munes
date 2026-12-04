@@ -20,7 +20,8 @@ export type Objet = {
 };
 
 export type GenreLieu = 'source' | 'bassin' | 'eauProfonde' | 'nid' | 'buisson';
-export type Lieu = { id: string; genre: GenreLieu; pos: Vec2; rayon: number };
+/** « fruits » : ce que porte encore le buisson, visibles mais hors d'atteinte tant qu'on ne le secoue pas. */
+export type Lieu = { id: string; genre: GenreLieu; pos: Vec2; rayon: number; fruits?: number };
 
 export const BESOINS = [
   'faim', 'soif', 'sommeil', 'vessie', 'intestin', 'proprete', 'chaleur', 'securite', 'contact',

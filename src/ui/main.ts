@@ -91,7 +91,7 @@ let caresse: string | null = null;
 /** La caméra suit la Müne, ou reste où le joueur l'a fait glisser. */
 let suivre = true;
 const libre = { x: 20, y: 14 };
-let glisse: { sx: number; sy: number; cx: number; cy: number; bouge: boolean } | null = null;
+let glisse: { sx: number; sy: number; cx: number; cy: number; bouge: boolean; depuis: number } | null = null;
 type Coeur = { x: number; y: number; ne: number; d: number };
 let coeurs: Coeur[] = [];
 let dernierCoeur = 0;
@@ -106,7 +106,7 @@ const installer = (s: Simulation): void => {
   carnet = [];
   for (const e of sim.journal.exporter()) if (e.genre === 'cerveau') carnet.push({ t: e.t, heure: (sim.monde.heure0 + e.t / 3600000) % 24, texte: String(e.detail.note) });
   $('fil').innerHTML = '';
-  if (!aideVue) afficherNote('Elle ne te connaît pas encore. Pose ta main près d’elle et laisse-la : elle s’y fait. Tends-lui un fruit, fais sonner une coque.');
+  if (!aideVue) afficherNote('Elle ne te connaît pas encore. Pose ta main près d’elle et laisse-la : elle s’y fait. Les fruits sont dans le buisson : tapote-le pour en faire tomber, tends-lui en un.');
   aideVue = true;
   const m = sim.monde.munes[0];
   if (m) { cam.x = m.pos.x; cam.y = m.pos.y; }
@@ -121,7 +121,7 @@ const signeDe = (note: string): string =>
     : note.includes('n’y arrive pas') || note.startsWith('se ravise') ? '?' : '!';
 
 /** Ce qui mérite d'être dit au joueur : les vraies découvertes et ce qui touche à la relation. */
-const digne = (texte: string): boolean => !texte.startsWith('se ravise') && !texte.startsWith('comprend');
+const digne = (texte: string): boolean => !texte.startsWith('se ravise');
 
 const afficherNote = (texte: string): void => {
   const fil = $('fil');
@@ -235,7 +235,10 @@ const dessiner = (maintenant: number, alpha: number): void => {
   }
   for (const l of m.lieux) {
     if (l.genre === 'nid') pieces.push({ y: l.pos.y + l.rayon * 0.2, dessiner: () => dessinerNid(ctx, l, true) });
-    if (l.genre === 'buisson') pieces.push({ y: l.pos.y + 0.5, dessiner: () => dessinerBuisson(ctx, l, maintenant) });
+    if (l.genre === 'buisson') {
+      const sb = secousses.get(l.id);
+      pieces.push({ y: l.pos.y + 0.5, dessiner: () => dessinerBuisson(ctx, l, maintenant, sb ? Math.max(0, 1 - (maintenant - sb) / 450) : 0) });
+    }
     if (l.genre === 'source') pieces.push({ y: l.pos.y - l.rayon * 0.8, dessiner: () => dessinerSource(ctx, l, maintenant) });
   }
   for (const o of m.objets.values()) {
@@ -480,39 +483,52 @@ $('temoin').addEventListener('click', () => {
   ouvrir(false);
 });
 
-/** Rattrapage d'une absence : la vie continue sans le joueur, puis on lui raconte. */
-let rattrapage: { reste: number; total: number; debut: number } | null = null;
+/**
+ * Rattrapage d'une absence : la vie continue sans le joueur, puis on lui raconte.
+ * Il ne bloque jamais : il s'arrête de lui-même après quelques secondes, et un bouton le passe à tout moment.
+ * Ce qui n'a pas pu être rejoué est sauté ; l'heure du jeu rejoint ensuite celle du joueur.
+ */
+let rattrapage: { reste: number; total: number; debut: number; limite: number } | null = null;
 const PLAFOND_ABSENCE = 6 * 36000;
+const DUREE_RATTRAPAGE = 6000;
 const lancerRattrapage = (absenceMs: number): void => {
   const pas = Math.min(PLAFOND_ABSENCE, Math.floor(absenceMs / PAS_MS));
   if (pas < 600) return;
-  rattrapage = { reste: pas, total: pas, debut: carnet.length };
+  rattrapage = { reste: pas, total: pas, debut: carnet.length, limite: performance.now() + DUREE_RATTRAPAGE };
   silencieux = true;
   const heures = absenceMs / 3600000;
-  $('retourTexte').textContent = `Tu es parti ${heures >= 1 ? `${heures.toFixed(1).replace('.', ',')} h` : `${Math.round(heures * 60)} min`}. Elle a continué de vivre${absenceMs / PAS_MS > PLAFOND_ABSENCE ? ' (seules les six dernières heures sont rejouées dans ce prototype)' : ''}.`;
+  $('retourTexte').textContent = `Tu es parti ${heures >= 1 ? `${heures.toFixed(1).replace('.', ',')} h` : `${Math.round(heures * 60)} min`}. Elle a continué de vivre : je rejoue ce qu'elle a fait.`;
   $('retourListe').innerHTML = '';
-  $('retourOk').style.display = 'none';
+  $('retourOk').textContent = 'Passer et la retrouver';
   $('retour').classList.add('ouvert');
 };
-const poursuivreRattrapage = (): void => {
-  const r = rattrapage!;
-  const limite = performance.now() + 14;
-  while (r.reste > 0 && performance.now() < limite) { unPas(0); r.reste--; }
-  ($('progres').firstElementChild as HTMLElement).style.width = `${Math.round(100 * (1 - r.reste / r.total))}%`;
-  if (r.reste > 0) return;
-  silencieux = false;
+const finirRattrapage = (): void => {
+  const r = rattrapage;
+  if (!r) return;
   rattrapage = null;
-  sim.jouer({ pas: sim.monde.pas, genre: 'horloge', heure: heureLocale() });
-  const vecu = carnet.slice(r.debut);
+  silencieux = false;
+  try { sim.jouer({ pas: sim.monde.pas, genre: 'horloge', heure: heureLocale() }); } catch { /* l'heure restera décalée */ }
+  const rejoue = (r.total - r.reste) / 600;
+  const vecu = carnet.slice(r.debut).filter((n) => digne(n.texte));
+  $('retourTexte').textContent += r.reste > 0 ? ` Seules les ${Math.round(rejoue)} premières minutes ont pu être rejouées sur cet appareil ; le reste est passé.` : '';
   $('retourListe').innerHTML = vecu.length
     ? vecu.slice(-6).map((n) => `<li>${n.texte.replace(/</g, '&lt;')}</li>`).join('')
     : '<li>Rien de neuf : elle a mangé, bu, dormi, et t’a peut-être attendu.</li>';
-  $('retourOk').style.display = 'block';
+  ($('progres').firstElementChild as HTMLElement).style.width = '100%';
+  $('retourOk').textContent = 'La retrouver';
   avant.clear();
   const m = sim.monde.munes[0];
   if (m) { cam.x = m.pos.x; cam.y = m.pos.y; }
 };
-$('retourOk').addEventListener('click', () => $('retour').classList.remove('ouvert'));
+const poursuivreRattrapage = (): void => {
+  const r = rattrapage!;
+  const fin = performance.now() + 32;
+  while (r.reste > 0 && performance.now() < fin) { unPas(0); r.reste--; }
+  ($('progres').firstElementChild as HTMLElement).style.width = `${Math.round(100 * (1 - r.reste / r.total))}%`;
+  if (r.reste <= 0 || performance.now() > r.limite) finirRattrapage();
+};
+// Le bouton ferme toujours : pendant le rattrapage il l'interrompt, après il congédie le récit.
+$('retourOk').addEventListener('click', () => { finirRattrapage(); $('retour').classList.remove('ouvert'); });
 
 // ───────────────────────── La main : souris, doigt, pincement ─────────────────────────
 
@@ -577,7 +593,7 @@ toile.addEventListener('pointerdown', (e) => {
   }
   // Rien sous le doigt : glisser déplace la vue. La main vient se poser là, sans hâte si elle était ailleurs.
   if (auDoigt && ancienne) { mainPos = ancienne; poserMain(pos, true); }
-  glisse = { sx: e.clientX, sy: e.clientY, cx: cam.x, cy: cam.y, bouge: false };
+  glisse = { sx: e.clientX, sy: e.clientY, cx: cam.x, cy: cam.y, bouge: false, depuis: maintenant };
 });
 toile.addEventListener('pointermove', (e) => {
   if (pointeurs.has(e.pointerId)) pointeurs.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -602,6 +618,11 @@ const fin = (e: PointerEvent): void => {
   pointeurs.delete(e.pointerId);
   if (pince) { if (pointeurs.size < 2) pince = null; if (etait === 2) return; }
   const pos = auSol(e);
+  // Un tapotement sur le buisson le secoue : un fruit tombe s'il en reste.
+  if (glisse && !glisse.bouge && performance.now() - glisse.depuis < 350) {
+    const b = sim.monde.lieux.find((l) => l.genre === 'buisson' && Math.abs(pos.x - l.pos.x) < l.rayon + 0.2 && pos.y < l.pos.y + 0.9 && pos.y > l.pos.y - 3.8);
+    if (b) { sim.jouer({ pas: sim.monde.pas, genre: 'secouer', lieu: b.id }); secousses.set(b.id, performance.now()); }
+  }
   glisse = null;
   lacher(pos, performance.now());
   // La souris reste au-dessus de la scène. Au doigt, la main reste posée une demi-minute, puis se retire.
@@ -621,20 +642,30 @@ toile.addEventListener('contextmenu', (e) => e.preventDefault());
 // ───────────────────────── Boucle ─────────────────────────
 
 let derniereFiche = 0;
+let images = 0;
 const boucle = (maintenant: number): void => {
-  const ecoule = Math.min(250, maintenant - dernier);
-  dernier = maintenant;
-  if (retraitMain && maintenant > retraitMain) poserMain(null);
-  if (rattrapage) poursuivreRattrapage();
-  else if (vitesse > 0) {
-    reste += (ecoule * vitesse) / PAS_MS;
-    let n = Math.min(Math.floor(reste), 1200);
-    reste -= Math.floor(reste);
-    while (n-- > 0) unPas(maintenant);
+  try {
+    const ecoule = Math.min(250, maintenant - dernier);
+    dernier = maintenant;
+    images++;
+    if (retraitMain && maintenant > retraitMain) poserMain(null);
+    if (rattrapage) poursuivreRattrapage();
+    else if (vitesse > 0) {
+      reste += (ecoule * vitesse) / PAS_MS;
+      let n = Math.min(Math.floor(reste), 1200);
+      reste -= Math.floor(reste);
+      while (n-- > 0) unPas(maintenant);
+    }
+    // Pendant le rattrapage, tout le temps va à la simulation : une image sur vingt suffit.
+    if (!rattrapage || images % 20 === 0) dessiner(maintenant, vitesse === 1 && !rattrapage ? reste : 1);
+    if (maintenant - derniereFiche > 200) { derniereFiche = maintenant; fiche(); }
+  } catch (erreur) {
+    // Une erreur ne doit jamais figer la page : on abandonne le rattrapage en cours et on continue.
+    console.error(erreur);
+    if (rattrapage) { rattrapage.reste = 0; try { finirRattrapage(); } catch { rattrapage = null; silencieux = false; } }
+  } finally {
+    requestAnimationFrame(boucle);
   }
-  dessiner(maintenant, vitesse === 1 && !rattrapage ? reste : 1);
-  if (maintenant - derniereFiche > 200) { derniereFiche = maintenant; fiche(); }
-  requestAnimationFrame(boucle);
 };
 
 // Démarrage : reprendre la partie gardée par ce navigateur, sinon faire naître une Müne.

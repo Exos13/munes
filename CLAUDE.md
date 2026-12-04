@@ -38,6 +38,6 @@ Branche de travail actuelle : `j1-une-mune`. Le cerveau qui apprend est dans `sr
 
 - `npm install` : installer les outils.
 - `npm run dev` : lancer la page jouable.
-- `npm test` : lancer tous les essais (environ quatre minutes).
+- `npm test` : lancer tous les essais (environ cinq minutes).
 - `npm run build` : construire la page dans `dist/`, à publier (voir `docs/JOURNAL.md`).
 - `npm run typecheck` : vérifier les types.

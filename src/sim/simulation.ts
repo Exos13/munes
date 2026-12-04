@@ -84,6 +84,7 @@ export class Simulation {
         // Les simples déplacements de la main ne sont pas journalisés : seulement ses gestes
         // et ses entrées ou sorties de scène.
         if (e.genre === 'horloge') this.journal.ajouter(m.t, 'monde', 'joueur', { horloge: e.heure });
+        else if (e.genre === 'secouer') this.journal.ajouter(m.t, 'main', 'joueur', { geste: 'secouer', lieu: e.lieu });
         else if (e.genre === 'frapper') this.journal.ajouter(m.t, 'main', 'joueur', { geste: 'frapper', objet: e.objet });
         else if (e.genre === 'caresser') this.journal.ajouter(m.t, 'main', 'joueur', { geste: 'caresser', mune: e.mune });
         else if (e.genre === 'saisir') this.journal.ajouter(m.t, 'main', 'joueur', { geste: 'saisir', objet: e.objet });

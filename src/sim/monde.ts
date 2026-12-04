@@ -52,6 +52,8 @@ export type EntreeJoueur =
   | { pas: number; genre: 'frapper'; objet: string }
   /** La main caresse une Müne. */
   | { pas: number; genre: 'caresser'; mune: string }
+  /** La main secoue le buisson : un fruit tombe s'il en reste. */
+  | { pas: number; genre: 'secouer'; lieu: string }
   /** Remise à l'heure : l'heure du jour du jeu rejoint celle du joueur. */
   | { pas: number; genre: 'horloge'; heure: number };
 
@@ -136,12 +138,13 @@ export class Monde {
       { id: 'bassin', genre: 'bassin', pos: { x: 9, y: 9.5 }, rayon: 3 },
       { id: 'eau-profonde', genre: 'eauProfonde', pos: { x: 5, y: 14 }, rayon: 2.5 },
       { id: 'nid', genre: 'nid', pos: { x: 30, y: 18 }, rayon: 1.5 },
-      { id: 'buisson', genre: 'buisson', pos: { x: 22, y: 6 }, rayon: 1.5 },
+      { id: 'buisson', genre: 'buisson', pos: { x: 22, y: 6 }, rayon: 1.5, fruits: 3 },
     ];
     this.ajouterObjet('coque', { x: 13, y: 11 });
     this.ajouterObjet('coque', { x: 14.2, y: 12 });
     this.ajouterObjet('ecorce', { x: 12, y: 6 });
-    for (let i = 0; i < 3; i++) this.ajouterObjet('fruit', this.pres({ x: 22, y: 6 }, 1.5));
+    // Un seul fruit à terre au départ : les autres sont dans le buisson, et il faut le secouer.
+    this.ajouterObjet('fruit', { x: 21.2, y: 7.9 });
     for (let i = 0; i < 6; i++) this.ajouterObjet('feuille', this.auHasard());
     for (let i = 0; i < 4; i++) this.ajouterObjet('branche', this.auHasard());
     for (let i = 0; i < 3; i++) this.ajouterObjet('pierre', this.auHasard());
@@ -149,6 +152,14 @@ export class Monde {
 
   private auHasard(): Vec2 {
     return { x: this.hasard.entre(3, LARGEUR - 3), y: this.hasard.entre(3, HAUTEUR - 3) };
+  }
+
+  /** Un fruit se détache du buisson et tombe devant lui. */
+  private faireTomber(buisson: Lieu): void {
+    buisson.fruits = (buisson.fruits ?? 0) - 1;
+    const a = this.hasard.entre(0.15 * Math.PI, 0.85 * Math.PI);
+    const d = buisson.rayon + this.hasard.entre(0.3, 1);
+    this.ajouterObjet('fruit', { x: buisson.pos.x + Math.cos(a) * d, y: buisson.pos.y + Math.sin(a) * d });
   }
 
   private pres(c: Vec2, r: number): Vec2 {
@@ -352,6 +363,20 @@ export class Monde {
         break;
       }
       case 'frapper': {
+        const buisson = this.lieux.find((l) => l.id === d.cible && l.genre === 'buisson');
+        if (buisson) {
+          // Secouer le buisson : à mains nues un fruit tombe rarement ; avec quelque chose de long et de rigide, presque à chaque coup.
+          if (distance(buisson.pos, c.pos) <= buisson.rayon + c.portee) {
+            this.emettre(c.pos, 0.35, 0.12);
+            const outil = c.porte ? this.objets.get(c.porte) : undefined;
+            const chance = 0.05 + (outil ? 0.8 * Math.min(1, (outil.props.rigide * outil.props.long) / 0.7) : 0);
+            if ((buisson.fruits ?? 0) > 0 && this.hasard.reel() < chance) {
+              this.faireTomber(buisson);
+              reussi = true;
+            }
+          }
+          break;
+        }
         const o = this.aPortee(c, d.cible);
         if (o) {
           this.emettre(c.pos, borner(0.3 + 0.7 * (1 - o.props.large) - 0.2 * o.contenu), o.props.resonant * (1 - 0.5 * o.contenu));
@@ -465,6 +490,13 @@ export class Monde {
       }
       return;
     }
+    if (e.genre === 'secouer') {
+      const l = this.lieux.find((x) => x.id === e.lieu && x.genre === 'buisson');
+      if (!l) return;
+      this.emettre(l.pos, 0.35, 0.12);
+      if ((l.fruits ?? 0) > 0) this.faireTomber(l);
+      return;
+    }
     if (e.genre === 'horloge') {
       this.heure0 = (((e.heure - this.t / 3600000) % 24) + 24) % 24;
       return;
@@ -495,11 +527,9 @@ export class Monde {
     this.sonsNouveaux = [];
     this.pas++;
     if (this.pas % 6000 === 0) {
+      // Le buisson refait un fruit toutes les dix minutes, jusqu'à quatre.
       const buisson = this.lieux.find((l) => l.genre === 'buisson');
-      if (buisson) {
-        const fruits = [...this.objets.values()].filter((o) => o.genre === 'fruit' && distance(o.pos, buisson.pos) <= buisson.rayon + 0.5);
-        if (fruits.length < 3) this.ajouterObjet('fruit', this.pres(buisson.pos, buisson.rayon));
-      }
+      if (buisson && (buisson.fruits ?? 0) < 4) buisson.fruits = (buisson.fruits ?? 0) + 1;
     }
   }
 }

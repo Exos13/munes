@@ -1,5 +1,82 @@
 # Journal d'avancement
 
+## 4 décembre 2026, nuit — J1c, un problème à résoudre : le buisson
+
+Flo, de retour après 2,7 heures : **une fenêtre « elle a vécu sans toi » impossible à fermer**, donc
+plus d'accès au menu. Puis : passer à la suite, faire évoluer le projet, corriger ce qui est mauvais.
+
+### Le blocage au retour
+
+Reproduit sur un téléphone émulé et ralenti : aucune erreur, mais rejouer 2,7 heures prenait
+55 secondes, sans aucun bouton pendant ce temps. Corrigé :
+
+- le bouton est là dès l'ouverture (« Passer et la retrouver ») ;
+- le rattrapage s'arrête de lui-même après six secondes ; ce qui n'a pas pu être rejoué est sauté et dit ;
+- l'affichage n'est plus redessiné à chaque image pendant le rattrapage (sept fois plus de pas par seconde) ;
+- une erreur dans la boucle ne peut plus figer la page.
+
+Même scène après correction : six secondes et demie, 98 minutes rejouées sur 2,7 heures.
+**Le pas grossier hors écran reste à écrire** : sur un appareil lent, une longue absence est en partie sautée.
+
+### La suite : pourquoi le buisson
+
+Constat : le monde ne lui posait aucun problème. Tout se mangeait par terre ; prévoir plusieurs
+gestes n'aurait rien changé à ce qu'on voit. Un cerveau plus capable ne se montre que devant une
+difficulté.
+
+- **Les fruits sont dans le buisson.** Il en porte jusqu'à quatre, visibles, un de plus toutes les
+  dix minutes. Il faut le secouer : 5 % de chances par coup à mains nues, jusqu'à 85 % avec une
+  chose longue et rigide (la branche ; l'écorce moins bien ; la feuille pas du tout).
+- **La main du joueur peut secouer le buisson** (un tapotement) : un fruit tombe. Elle le remarque.
+- **Mémoire de ce qu'un geste fait apparaître** : quand une chose nouvelle surgit près d'elle pendant
+  un geste réussi, la trace le retient ; trois réussites sans rien, et elle n'y croit plus.
+- **Voir plus loin que le geste** : la valeur d'un geste compte ce qu'il fait apparaître (secouer →
+  un fruit à manger) et, pour « prendre », ce que la chose permettra une fois en main (une branche →
+  secouer → manger). Trois gestes d'avance au plus, sur des valeurs apprises.
+- **Outils par ressemblance** : le souvenir « secouer avec ceci » est un vecteur lié à ce qu'elle
+  tient ; deux outils qui se ressemblent se valent. C'est le premier usage réel des vecteurs sur la conduite.
+- **Instinct** : secouer à mains nues, sans grand espoir. L'outil, lui, se découvre. Affamée devant
+  des fruits hors d'atteinte, elle essaie ce qu'elle n'a pas encore essayé.
+- **Sommeil mieux tenu par la nuit** : plaisirs, curiosité et ennui pèsent moins la nuit, dormir
+  sans grande fatigue y coûte moins et coûte plus le jour.
+- 34 essais (environ cinq minutes), dont le monde du buisson, la découverte de l'outil, et un
+  balayage de trois âmes.
+
+### Mesures
+
+- Monde, 200 coups : voir l'essai « BUISSON » (mains nues une dizaine de fruits, branche plus de 150).
+- Âme 6, 24 heures seule : réussite attendue à mains nues 0,20, avec une branche 0,94 ; à 22 heures
+  de vie, « a une idée : prendre branche pour secouer le buisson ». Âme 3 : 0,17 contre 0,96.
+- Quatre âmes, 24 heures : faim au pire 0,43 à 0,80, jamais au-dessus de 0,9 ; 11 à 14 repas ;
+  sommeil 22 à 27 % de la journée et 35 à 49 % de la nuit (28 à 36 % avant) ; actives 14 à 20 %.
+
+### Regard critique
+
+- **Le plan est étroit** : il ne connaît que deux enchaînements (un geste qui fait apparaître une
+  chose à manger ; prendre une chose pour secouer le buisson). Ce n'est pas un planificateur général,
+  et « ce que permet une chose en main » ne regarde que le buisson.
+- **Elle ne pose pas ce qu'elle porte pour prendre un outil** : si elle tient une coque, l'idée ne vient pas.
+- **L'idée vient tard** (22 heures pour l'âme 6) et pas chez toutes en une journée : elle découvre
+  l'outil en tenant une branche par hasard, et secouer à mains nues en insistant marche assez pour
+  qu'aller chercher une branche ne s'impose que quand la faim est forte.
+- **Réglage fragile, encore** : à 3 % de chances à mains nues, une âme sur quatre se laissait mourir
+  de faim sans plus rien tenter ; à 5 %, toutes mangent. La marge est mince.
+- **Une âme a atteint 1,00 de faim une fois** dans une série précédente ; l'essai de balayage ne
+  couvre que trois âmes sur douze heures.
+- « Montrer » le buisson attire son attention ; elle n'apprend pas pour autant le geste en le voyant.
+- La page n'a pas été rejouée par un humain depuis ces changements ; le dessin des fruits et la
+  secousse du buisson ne sont vérifiés que sur capture.
+- Toujours vrai : confiance tenue par un nombre, appel peu sensible aux réponses, tambour pour toutes.
+
+### Prochaine tâche
+
+1. Avis de Flo : voit-on une intention quand elle a faim ? Le buisson donne-t-il envie d'aider ou de montrer ?
+2. Généraliser le plan (poser pour prendre, remplir pour boire plus loin, garnir le nid), ou une
+   seconde Müne : à décider selon son avis.
+3. Pas grossier hors écran. Mesure sur un vrai téléphone.
+
+---
+
 ## 4 décembre 2026, soir — J1b, présence et apprivoisement
 
 Retour de Flo après avoir joué J1a : la direction du dessin est bonne, le son convient, mais **elle

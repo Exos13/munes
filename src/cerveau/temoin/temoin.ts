@@ -164,8 +164,10 @@ export class CerveauTemoin implements Cerveau {
         if (dist(proche[1].pos, pos) <= 0.9) return { geste: 'manger', cible: proche[0], regard: proche[0], raison: 'mange' };
         return this.aller(proche[1].pos, proche[0], 'va manger');
       }
+      // Règle écrite : pas de fruit à terre, alors aller au buisson et le secouer tant qu'il en porte.
       const buisson = this.lieu('buisson');
-      if (buisson && dist(buisson.pos, pos) > 1) return this.aller(buisson.pos, buisson.id, 'va au buisson');
+      if (buisson && dist(buisson.pos, pos) > buisson.rayon + 0.8) return this.aller(buisson.pos, buisson.id, 'va au buisson');
+      if (buisson && (buisson.fruits ?? 0) > 0) return { geste: 'frapper', cible: buisson.id, regard: buisson.id, raison: 'secoue le buisson' };
       return this.flaner('cherche à manger');
     }
 

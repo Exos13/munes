@@ -87,6 +87,50 @@ describe('Apprentissage par le vécu', () => {
   });
 });
 
+describe('Le buisson : un problème à résoudre', () => {
+  it('dans le monde, un outil long et rigide fait tomber les fruits bien mieux que les mains', () => {
+    const tombes = (outil: string | null): number => {
+      const s = new Simulation(77, fabriquer);
+      s.ajouterMune('mune-1', 'jeune', { x: 22, y: 8 }, 'temoin');
+      const c = s.monde.munes[0]!;
+      if (outil) {
+        const o = [...s.monde.objets.values()].find((x) => x.genre === outil)!;
+        o.porteur = c.id;
+        c.porte = o.id;
+      }
+      const buisson = s.monde.lieux.find((l) => l.genre === 'buisson')!;
+      let n = 0;
+      for (let i = 0; i < 200; i++) {
+        buisson.fruits = 4;
+        if (s.monde.appliquer(c, { geste: 'frapper', cible: 'buisson', regard: null, raison: 'essai' }).reussi) n++;
+      }
+      return n;
+    };
+    const nues = tombes(null);
+    const branche = tombes('branche');
+    const feuille = tombes('feuille');
+    console.log(`BUISSON fruits tombés sur 200 coups · mains nues ${nues} · branche ${branche} · feuille ${feuille}`);
+    expect(nues).toBeLessThan(25);
+    expect(branche).toBeGreaterThan(150);
+    expect(feuille).toBeLessThan(25);
+  });
+
+  it('en une journée, elle découvre l’outil et finit par aller le chercher exprès', () => {
+    const s = new Simulation(1006, fabriquer);
+    s.ajouterMune('mune-1', 'jeune', { x: 20, y: 14 }, 'vivant', undefined, 6);
+    s.avancer(24 * HEURE);
+    const cerveau = s.cerveau('mune-1') as CerveauVivant;
+    const nues = cerveau.souvenir({ geste: 'frapper', type: 'lieu', genre: 'buisson', props: [0, 0, 0, 0, 0, 0, 0, 0] });
+    const branche = cerveau.souvenir({ geste: 'frapper', type: 'lieu', genre: 'buisson', props: [0, 0.8, 0.9, 0.1, 0.1, 0, 0, 0.4] });
+    const notes = s.journal.exporter().filter((e) => e.genre === 'cerveau').map((e) => String(e.detail.note));
+    const idee = notes.find((n) => n.startsWith('a une idée'));
+    console.log(`OUTIL réussite attendue · mains nues ${nues.reussite.toFixed(2)} · branche ${branche.reussite.toFixed(2)} · ${idee ?? 'aucune idée notée'} · faim ${s.monde.munes[0]!.besoins.faim.toFixed(2)}`);
+    expect(branche.reussite).toBeGreaterThan(nues.reussite + 0.3);
+    expect(notes.some((n) => n.startsWith('comprend : secoue le buisson'))).toBe(true);
+    expect(idee).toBeDefined();
+  });
+});
+
 describe('Apprivoisement', () => {
   it('une main calme gagne sa confiance, une main brusque la perd', () => {
     const dix = (brusque: boolean): { debut: number; fin: number; ecarts: number } => {
@@ -129,12 +173,14 @@ describe('Apprivoisement', () => {
     s.avancer(HEURE);
     // Elle a faim, et il n'y a plus d'autre fruit que celui que la main lui tend, immobile, à trois cases d'elle.
     s.monde.munes[0]!.besoins.faim = 0.75;
-    const fruit = [...s.monde.objets.values()].find((o) => o.genre === 'fruit' && o.porteur === null)!;
     const pos = s.monde.munes[0]!.pos;
+    const fruit = s.monde.ajouterObjet('fruit', { x: pos.x + 3, y: pos.y });
+    const buisson = s.monde.lieux.find((l) => l.genre === 'buisson')!;
     s.jouer({ pas: s.monde.pas, genre: 'main', vers: { x: pos.x + 3, y: pos.y } });
     s.jouer({ pas: s.monde.pas, genre: 'saisir', objet: fruit.id });
     let mange = -1;
     for (let i = 0; i < 12000 && mange < 0; i++) {
+      buisson.fruits = 0;
       for (const o of [...s.monde.objets.values()]) if (o.genre === 'fruit' && o.id !== fruit.id) s.monde.objets.delete(o.id);
       s.pas();
       if (!s.monde.objets.has(fruit.id)) mange = i;
