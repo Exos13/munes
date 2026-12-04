@@ -49,6 +49,22 @@ la présence et la relation passent avant le plan sur plusieurs gestes et le ré
 - Affamée, sans autre fruit : elle vient manger dans la main après 161 secondes d'hésitation.
 - Huit âmes sur 24 heures seules : actives 19 à 28 % de la journée (13 à 24 % avant), aucune en détresse.
 
+### Second retour de Flo, le même soir
+
+« Un peu mieux », « déjà plus envie », fluidité « un peu mieux ». Mais : **elle a peur à chaque fois
+que je mets la main.** Cause : au doigt, la main surgissait à chaque contact et disparaissait dès
+que le doigt se levait ; elle sursautait donc à chaque fois et la main ne restait jamais assez pour
+la rassurer. Corrigé :
+
+- une main qui apparaît n'effraie plus (sauf presque sur une Müne très méfiante) ;
+- seul un geste vraiment brusque tout près effraie (seuil relevé, la souris qui traverse l'écran ne compte plus) ;
+- au doigt, la main reste posée trente secondes après le contact, et rejoint sans hâte un nouvel endroit ;
+- confiance gagnée plus vite par une main calme : de 0,32 à 0,81 en dix minutes ;
+- un fruit tendu tente davantage une Müne affamée : mangé après 161 secondes à confiance 0,50.
+
+Rejoué au doigt sur un téléphone émulé : trois contacts à deux cases, aucune frayeur ; méfiante,
+elle s'écarte quand la main est à moins d'une case et demie, sans peur.
+
 ### Regard critique
 
 - **Je ne sais pas si cela suffit à donner l'impression de vie** : c'est exactement ce qu'un essai
@@ -68,10 +84,14 @@ la présence et la relation passent avant le plan sur plusieurs gestes et le ré
 
 ### Prochaine tâche
 
-1. Avis de Flo en vitesse normale : réagit-elle, bouge-t-elle, a-t-on envie de l'apprivoiser ?
-2. Selon cet avis : donner un rôle au joueur que rien d'autre ne remplit (lui apprendre un geste en
-   le montrant, répondre à ses appels), puis le plan sur plusieurs gestes.
-3. Transformer le balayage d'âmes en essai ; mesurer sur téléphone.
+Flo valide le passage à la suite. Ordre proposé :
+
+1. **Plan sur plusieurs gestes** (la volonté complète) : qu'elle enchaîne pour un but, par exemple
+   prendre une coque, la remplir, la porter et boire plus loin, ou garnir son nid pour mieux dormir.
+   C'est ce qui fera voir une intention plutôt qu'une suite de gestes.
+2. **Un rôle que seul le joueur remplit** : lui apprendre un geste en le montrant (imitation de ce
+   que fait la main), répondre à ses appels.
+3. Transformer le balayage d'âmes en essai ; mesurer sur un vrai téléphone ; à-coup du sol.
 
 ---
 

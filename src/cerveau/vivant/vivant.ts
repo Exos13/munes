@@ -306,17 +306,18 @@ export class CerveauVivant implements Cerveau {
       const suivie = this.compte - this.mainPas <= 1 && this.mainAvant !== null;
       this.mainVitesse = suivie ? dist(main.pos, this.mainAvant!) : 0;
       if (!p.soi.endormie) {
-        const surgit = !suivie && this.compte - this.mainPas > 5 && d < 2 && this.confiance < 0.6;
+        // Une main qui apparaît n'effraie pas : seulement si elle tombe presque sur une Müne encore très méfiante.
+        const surgit = !suivie && this.compte - this.mainPas > 5 && d < 1.1 && this.confiance < 0.4;
         if (this.compte - this.mainPas > 80 && !surgit) this.attirer(main.pos, 'joueur', 6 + Math.round(10 * (1 - this.confiance)), 'regarde la main', 'main');
-        if ((this.mainVitesse > 0.5 && d < 3.5 && this.confiance < 0.9) || surgit) {
-          // Un geste brusque tout près, ou une main qui surgit : elle sursaute, et s'en souvient.
-          const choc = (1 - this.confiance) * (surgit ? 0.6 : Math.min(1, this.mainVitesse));
+        if ((this.mainVitesse > 0.9 && d < 2.8 && this.confiance < 0.9) || surgit) {
+          // Un geste vraiment brusque tout près : elle sursaute, et s'en souvient.
+          const choc = (1 - this.confiance) * (surgit ? 0.35 : Math.min(1, this.mainVitesse - 0.4));
           this.emotions.peur = borne(this.emotions.peur + 0.3 * choc);
           this.confiance = borne(this.confiance - 0.03 * choc);
           this.attirer(main.pos, 'joueur', 5, 'sursaute', 'peur');
         } else if (d < 4.5 && this.mainVitesse < 0.2 && this.emotions.peur < 0.35) {
           // Une main calme, pas trop loin : elle s'y fait, minute après minute.
-          this.confiance = borne(this.confiance + (0.5 + this.genome.pref.main) / 7000);
+          this.confiance = borne(this.confiance + (0.5 + this.genome.pref.main) / 4500);
         }
       }
       this.mainAvant = main.pos;
@@ -582,7 +583,7 @@ export class CerveauVivant implements Cerveau {
 
     let cout = d * 0.004 * (1 + 1.5 * f) * (1.6 - 0.6 * p.lumiere);
     // Aller jusque dans la main demande de la confiance, ou une grande faim.
-    if (e.dansLaMain) cout += (1 - this.confiance) * 0.4;
+    if (e.dansLaMain) cout += (1 - this.confiance) * 0.25;
     if (e.dest) {
       for (const z of this.dangers) {
         const dz = dist(e.dest, z.pos);

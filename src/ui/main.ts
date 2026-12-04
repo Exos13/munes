@@ -78,6 +78,14 @@ let aveugle = false;
 
 let mainPos: Vec2 | null = null;
 let mainEnvoyee: Vec2 | null = null;
+/** Où le joueur veut sa main. Au doigt, elle y va sans hâte et y reste un moment après que le doigt s'est levé. */
+let mainVoulue: Vec2 | null = null;
+let retraitMain = 0;
+const poserMain = (pos: Vec2 | null, enDouceur = false): void => {
+  mainVoulue = pos;
+  retraitMain = 0;
+  if (!pos || !mainPos || !enDouceur) mainPos = pos;
+};
 let tenu: { id: string; origine: Vec2; depuis: number; depart: Vec2 } | null = null;
 let caresse: string | null = null;
 /** La caméra suit la Müne, ou reste où le joueur l'a fait glisser. */
@@ -98,7 +106,7 @@ const installer = (s: Simulation): void => {
   carnet = [];
   for (const e of sim.journal.exporter()) if (e.genre === 'cerveau') carnet.push({ t: e.t, heure: (sim.monde.heure0 + e.t / 3600000) % 24, texte: String(e.detail.note) });
   $('fil').innerHTML = '';
-  if (!aideVue) afficherNote('Elle ne te connaît pas encore. Approche ta main sans geste brusque, tends-lui un fruit, fais sonner une coque : elle viendra voir.');
+  if (!aideVue) afficherNote('Elle ne te connaît pas encore. Pose ta main près d’elle et laisse-la : elle s’y fait. Tends-lui un fruit, fais sonner une coque.');
   aideVue = true;
   const m = sim.monde.munes[0];
   if (m) { cam.x = m.pos.x; cam.y = m.pos.y; }
@@ -130,6 +138,11 @@ const afficherNote = (texte: string): void => {
 const unPas = (maintenant: number): void => {
   const m = sim.monde;
   for (const c of m.munes) avant.set(c.id, { x: c.pos.x, y: c.pos.y });
+  // La main rejoint sans hâte l'endroit voulu quand le doigt l'a posée plus loin.
+  if (mainPos && mainVoulue && mainPos !== mainVoulue) {
+    const dd = distance(mainPos, mainVoulue);
+    mainPos = dd < 0.45 ? mainVoulue : { x: mainPos.x + ((mainVoulue.x - mainPos.x) / dd) * 0.45, y: mainPos.y + ((mainVoulue.y - mainPos.y) / dd) * 0.45 };
+  }
   // La main : une entrée par pas au plus, seulement si elle a bougé.
   if (mainPos !== mainEnvoyee && (!mainPos || !mainEnvoyee || distance(mainPos, mainEnvoyee) > 0.12)) {
     sim.jouer({ pas: m.pas, genre: 'main', vers: mainPos });
@@ -530,13 +543,15 @@ toile.addEventListener('pointerdown', (e) => {
     // Deux doigts : on zoome, la main se retire.
     lacher(null, maintenant);
     glisse = null;
-    mainPos = null;
+    poserMain(null);
     const [a, b] = [...pointeurs.values()];
     pince = { ecart: Math.hypot(a!.x - b!.x, a!.y - b!.y), zoom: zoomCible };
     return;
   }
   const pos = auSol(e);
-  mainPos = pos;
+  const auDoigt = e.pointerType !== 'mouse';
+  const ancienne = mainPos;
+  poserMain(pos);
   // Elle, sous le doigt ? Son corps s'élève au-dessus du point où elle se tient.
   for (const c of sim.monde.munes) {
     const t = TAILLE[c.stade] ?? 1.25;
@@ -560,7 +575,8 @@ toile.addEventListener('pointerdown', (e) => {
     mainEnvoyee = pos;
     return;
   }
-  // Rien sous le doigt : glisser déplace la vue. La main reste posée là où elle a touché le sol.
+  // Rien sous le doigt : glisser déplace la vue. La main vient se poser là, sans hâte si elle était ailleurs.
+  if (auDoigt && ancienne) { mainPos = ancienne; poserMain(pos, true); }
   glisse = { sx: e.clientX, sy: e.clientY, cx: cam.x, cy: cam.y, bouge: false };
 });
 toile.addEventListener('pointermove', (e) => {
@@ -579,7 +595,7 @@ toile.addEventListener('pointermove', (e) => {
     return;
   }
   if (e.pointerType !== 'mouse' && !pointeurs.has(e.pointerId)) return;
-  mainPos = auSol(e);
+  poserMain(auSol(e));
 });
 const fin = (e: PointerEvent): void => {
   const etait = pointeurs.size;
@@ -588,12 +604,13 @@ const fin = (e: PointerEvent): void => {
   const pos = auSol(e);
   glisse = null;
   lacher(pos, performance.now());
-  // Un doigt qui se lève retire la main ; la souris, elle, reste au-dessus de la scène.
-  mainPos = e.pointerType === 'mouse' ? pos : null;
+  // La souris reste au-dessus de la scène. Au doigt, la main reste posée une demi-minute, puis se retire.
+  if (e.pointerType === 'mouse') poserMain(pos);
+  else retraitMain = performance.now() + 30000;
 };
 toile.addEventListener('pointerup', fin);
 toile.addEventListener('pointercancel', fin);
-toile.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && !tenu) mainPos = null; });
+toile.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && !tenu) poserMain(null); });
 toile.addEventListener('wheel', (e) => {
   e.preventDefault();
   niveau = -1;
@@ -607,6 +624,7 @@ let derniereFiche = 0;
 const boucle = (maintenant: number): void => {
   const ecoule = Math.min(250, maintenant - dernier);
   dernier = maintenant;
+  if (retraitMain && maintenant > retraitMain) poserMain(null);
   if (rattrapage) poursuivreRattrapage();
   else if (vitesse > 0) {
     reste += (ecoule * vitesse) / PAS_MS;
