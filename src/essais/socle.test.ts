@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { fabriquer } from '../cerveau/fabrique';
 import { VUE_PORTEE } from '../sim/monde';
 import { Simulation } from '../sim/simulation';
@@ -6,11 +6,17 @@ import { distance } from '../sim/types';
 
 const HEURE = 36000; // pas par heure de jeu
 
+let genre = 'temoin';
 const partie = (graine: number, munes = 1): Simulation => {
   const s = new Simulation(graine, fabriquer);
-  for (let i = 0; i < munes; i++) s.ajouterMune(`mune-${i + 1}`, 'jeune', { x: 20 + i * 2, y: 14 }, 'temoin');
+  for (let i = 0; i < munes; i++) s.ajouterMune(`mune-${i + 1}`, 'jeune', { x: 20 + i * 2, y: 14 }, genre);
   return s;
 };
+
+// Le socle vaut pour tout cerveau : chaque essai est joué avec le témoin, puis avec le cerveau vivant.
+describe.each(['temoin', 'vivant'])('Socle avec le cerveau « %s »', (g) => {
+  beforeEach(() => { genre = g; });
+
 
 describe('Rejouer', () => {
   it('même graine et mêmes entrées : même journal', () => {
@@ -73,7 +79,7 @@ describe('Non-omniscience', () => {
   });
 });
 
-describe('Une journée du cerveau témoin', () => {
+describe('Une journée seule', () => {
   it('une jeune seule mange, boit, dort et se soulage en seize heures', () => {
     const s = partie(2026);
     s.avancer(16 * HEURE);
@@ -87,4 +93,5 @@ describe('Une journée du cerveau témoin', () => {
     expect(b.faim).toBeLessThan(0.95);
     expect(b.soif).toBeLessThan(0.95);
   });
+});
 });

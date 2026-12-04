@@ -52,6 +52,8 @@ export type Corps = {
   attention: number;
   /** Habitude de la solitude, de 0 à 1. Monte quand le manque dure, redescend au contact. */
   accoutumance: number;
+  /** Pas de caresse restants : la main vient de la toucher. */
+  caresse: number;
 };
 
 export type Geste =
@@ -68,7 +70,17 @@ export type Decision = {
   regard: string | null;
   /** Courte étiquette lisible, pour le journal et le diagnostic. */
   raison: string;
+  /** Ce qui a fait pencher le choix, en clair. Va au journal des causes. */
+  pourquoi?: string;
+  /** Ce qu'elle vient d'apprendre ou de ressentir de marquant. Va au journal des causes. */
+  notes?: string[];
+  /** Émotions du moment, de 0 à 1. Servent au jeu d'acteur, jamais aux lois du monde. */
+  emotions?: Emotions;
 };
+
+export const EMOTIONS = ['joie', 'peur', 'colere', 'tristesse', 'ennui', 'anxiete'] as const;
+export type Emotion = (typeof EMOTIONS)[number];
+export type Emotions = Record<Emotion, number>;
 
 export type ObjetVu = {
   id: string;
@@ -97,6 +109,8 @@ export type Perception = {
     besoins: Besoins;
     endormie: boolean;
     mouille: number;
+    /** Vrai tant que la main la caresse. */
+    caressee: boolean;
     /** Ce qu'elle porte : son poids et son contenu se sentent. */
     porte: { id: string; poids: number; contenu: number } | null;
   };
@@ -104,6 +118,8 @@ export type Perception = {
   lieux: Lieu[];
   acteurs: { id: string; genre: 'mune' | 'main'; pos: Vec2 }[];
   sons: Son[];
+  /** Lumière du jour, de 0 (nuit) à 1 (plein jour). */
+  lumiere: number;
 };
 
 export type Effet = {
@@ -113,6 +129,8 @@ export type Effet = {
   delta: Besoins;
   /** Événement marquant survenu pendant le pas, s'il y en a un. */
   evenement: 'chute' | 'danger' | null;
+  /** Le son que son geste vient de produire, s'il y en a un. */
+  son?: { hauteur: number; duree: number } | null;
 };
 
 export const besoinsVides = (): Besoins => ({

@@ -1,6 +1,7 @@
 import type { Cerveau } from '../cerveau/interface';
 import { Journal, type Entree } from './journal';
 import { Monde, type EntreeJoueur, type EtatMonde } from './monde';
+import { tirerGenome } from '../genome/genome';
 import type { Decision, Stade, Vec2 } from './types';
 
 /** Fabrique un cerveau d'un genre donné, neuf ou restauré depuis un état sauvegardé. */
@@ -14,6 +15,7 @@ export type Sauvegarde = {
   journal: Entree[];
   entrees: EntreeJoueur[];
   derniers: [string, string][];
+  ames?: [string, number][];
 };
 
 /**
@@ -29,6 +31,8 @@ export class Simulation {
   private derniers = new Map<string, string>();
   /** Décisions du dernier pas, pour les essais et le diagnostic. */
   dernieresDecisions = new Map<string, Decision>();
+  /** Graine du génome de chaque Müne. */
+  ames = new Map<string, number>();
 
   constructor(readonly graine: number, private fabrique: Fabrique, sauvegarde?: Sauvegarde) {
     if (sauvegarde) {
@@ -37,17 +41,30 @@ export class Simulation {
       for (const c of sauvegarde.cerveaux) this.cerveaux.set(c.id, fabrique(c.genre, graine, c.etat));
       this.entrees = structuredClone(sauvegarde.entrees);
       this.derniers = new Map(sauvegarde.derniers);
+      this.ames = new Map(sauvegarde.ames ?? []);
     } else {
       this.monde = new Monde(graine);
       this.journal = new Journal();
     }
   }
 
-  ajouterMune(id: string, stade: Stade, pos: Vec2, genreCerveau: string, attention?: number): void {
-    this.monde.ajouterMune(id, stade, pos, attention);
-    const rang = this.monde.munes.length;
-    this.cerveaux.set(id, this.fabrique(genreCerveau, (this.graine + rang * 7919) >>> 0));
-    this.journal.ajouter(this.monde.t, 'naissance', id, { stade, cerveau: genreCerveau });
+  /**
+   * Fait naître une Müne. « ame » est la graine de son génome : sans elle, la graine vient de la partie.
+   * Le besoin de présence du corps vient du génome quand le cerveau en a un.
+   */
+  ajouterMune(id: string, stade: Stade, pos: Vec2, genreCerveau: string, attention?: number, ame?: number): void {
+    const rang = this.monde.munes.length + 1;
+    const graineAme = (ame ?? this.graine + rang * 7919) >>> 0;
+    const trait = attention ?? (genreCerveau.startsWith('vivant') ? tirerGenome(graineAme).attention : undefined);
+    this.monde.ajouterMune(id, stade, pos, trait);
+    this.cerveaux.set(id, this.fabrique(genreCerveau, graineAme));
+    this.ames.set(id, graineAme);
+    this.journal.ajouter(this.monde.t, 'naissance', id, { stade, cerveau: genreCerveau, ame: graineAme });
+  }
+
+  /** Le cerveau d'une Müne, pour le diagnostic et l'affichage seulement. */
+  cerveau(id: string): Cerveau | undefined {
+    return this.cerveaux.get(id);
   }
 
   /** Programme une entrée du joueur pour un pas à venir. */
@@ -66,7 +83,9 @@ export class Simulation {
         m.appliquerEntree(e);
         // Les simples déplacements de la main ne sont pas journalisés : seulement ses gestes
         // et ses entrées ou sorties de scène.
-        if (e.genre === 'saisir') this.journal.ajouter(m.t, 'main', 'joueur', { geste: 'saisir', objet: e.objet });
+        if (e.genre === 'frapper') this.journal.ajouter(m.t, 'main', 'joueur', { geste: 'frapper', objet: e.objet });
+        else if (e.genre === 'caresser') this.journal.ajouter(m.t, 'main', 'joueur', { geste: 'caresser', mune: e.mune });
+        else if (e.genre === 'saisir') this.journal.ajouter(m.t, 'main', 'joueur', { geste: 'saisir', objet: e.objet });
         else if (e.genre === 'deplacer') this.journal.ajouter(m.t, 'main', 'joueur', { geste: 'poser', objet: e.objet, x: e.vers.x, y: e.vers.y });
         else if (visibleAvant !== (e.vers !== null)) this.journal.ajouter(m.t, 'main', 'joueur', { geste: e.vers ? 'entre' : 'sort' });
       }
@@ -89,8 +108,11 @@ export class Simulation {
       let cause: number | null = null;
       if (this.derniers.get(id) !== cle) {
         this.derniers.set(id, cle);
-        cause = this.journal.ajouter(m.t, 'decision', id, { geste: d.geste, cible: d.cible ?? null, raison: d.raison });
+        const detail: Record<string, string | null> = { geste: d.geste, cible: d.cible ?? null, raison: d.raison };
+        if (d.pourquoi) detail.pourquoi = d.pourquoi;
+        cause = this.journal.ajouter(m.t, 'decision', id, detail);
       }
+      if (d.notes) for (const note of d.notes) this.journal.ajouter(m.t, 'cerveau', id, { note }, cause);
       const marquant = effet.evenement !== null ||
         (effet.reussi && ['manger', 'boire', 'frapper', 'soulager', 'prendre', 'poser', 'remplir', 'verser'].includes(d.geste));
       if (marquant) {
@@ -114,6 +136,7 @@ export class Simulation {
       journal: this.journal.exporter(),
       entrees: structuredClone(this.entrees),
       derniers: [...this.derniers],
+      ames: [...this.ames],
     };
   }
 

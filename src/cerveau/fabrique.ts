@@ -1,8 +1,19 @@
 import type { Cerveau } from './interface';
 import { CerveauTemoin, type EtatTemoin } from './temoin/temoin';
+import { CerveauVivant, type EtatVivant } from './vivant/vivant';
 
-/** Fabrique un cerveau par son genre. Les cerveaux expérimentaux s'ajouteront ici. */
+/**
+ * Fabrique un cerveau par son genre.
+ *  - « temoin » : seuils et priorités écrits, aucun apprentissage. Référence et repli.
+ *  - « vivant » : premier cerveau de J1, qui apprend de ses gestes.
+ *  - « vivant-sans-vecteurs », « vivant-sans-curiosite » : le même, un organe coupé, pour comparer.
+ */
 export const fabriquer = (genre: string, graine: number, etat?: unknown): Cerveau => {
   if (genre === 'temoin') return new CerveauTemoin(graine, etat as EtatTemoin | undefined);
+  if (genre.startsWith('vivant')) {
+    return new CerveauVivant(graine, etat as EtatVivant | undefined, {
+      vecteurs: !genre.includes('-sans-vecteurs'), curiosite: !genre.includes('-sans-curiosite'),
+    });
+  }
   throw new Error(`Genre de cerveau inconnu : ${genre}`);
 };

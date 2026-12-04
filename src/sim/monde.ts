@@ -47,7 +47,11 @@ const MONTEE: Besoins = {
 export type EntreeJoueur =
   | { pas: number; genre: 'saisir'; objet: string }
   | { pas: number; genre: 'deplacer'; objet: string; vers: Vec2 }
-  | { pas: number; genre: 'main'; vers: Vec2 | null };
+  | { pas: number; genre: 'main'; vers: Vec2 | null }
+  /** La main frappe un objet : il sonne. */
+  | { pas: number; genre: 'frapper'; objet: string }
+  /** La main caresse une Müne. */
+  | { pas: number; genre: 'caresser'; mune: string };
 
 export type EtatMonde = {
   pas: number;
@@ -58,6 +62,7 @@ export type EtatMonde = {
   sons: (Son & { pos: Vec2 })[];
   main: Vec2 | null;
   prochainId: number;
+  heure0: number;
 };
 
 export class Monde {
@@ -71,6 +76,10 @@ export class Monde {
   private sonsNouveaux: (Son & { pos: Vec2 })[] = [];
   main: Vec2 | null = null;
   private prochainId = 1;
+  /** Heure du jour au premier pas, de 0 à 24. */
+  heure0 = 8;
+  /** Son produit par le geste en cours d'application. */
+  private sonDuGeste: { hauteur: number; duree: number } | null = null;
 
   constructor(graine: number | EtatMonde) {
     if (typeof graine === 'number') {
@@ -82,6 +91,8 @@ export class Monde {
       for (const o of graine.objets) this.objets.set(o.id, structuredClone(o));
       this.lieux = structuredClone(graine.lieux);
       this.munes = structuredClone(graine.munes);
+      for (const c of this.munes) c.caresse ??= 0;
+      this.heure0 = graine.heure0 ?? 8;
       this.sons = structuredClone(graine.sons);
       this.main = graine.main ? { ...graine.main } : null;
       this.prochainId = graine.prochainId;
@@ -90,6 +101,17 @@ export class Monde {
 
   get t(): number {
     return this.pas * PAS_MS;
+  }
+
+  /** Heure du jour, de 0 à 24. Une journée de jeu dure une vraie journée. */
+  heure(): number {
+    return (this.heure0 + this.t / 3600000) % 24;
+  }
+
+  /** Lumière du jour, de 0 (nuit) à 1 (plein jour). Aube vers 6 h, crépuscule vers 21 h. */
+  lumiere(): number {
+    const h = this.heure();
+    return borner((h - 5.5) / 1.5) * borner((21.5 - h) / 1.5);
   }
 
   etat(): EtatMonde {
@@ -102,6 +124,7 @@ export class Monde {
       sons: this.sons,
       main: this.main,
       prochainId: this.prochainId,
+      heure0: this.heure0,
     });
   }
 
@@ -146,7 +169,7 @@ export class Monde {
       id, stade, pos: { ...pos }, orientation: 0,
       vitesse: bebe ? 1 : 2, force: bebe ? 0.25 : 0.6, portee: 1,
       besoins: besoinsVides(), porte: null, endormie: false, mouille: 0, danger: false,
-      attention: attention ?? this.hasard.entre(0.2, 1), accoutumance: 0,
+      attention: attention ?? this.hasard.entre(0.2, 1), accoutumance: 0, caresse: 0,
     };
     this.munes.push(c);
     return c;
@@ -202,13 +225,14 @@ export class Monde {
       t: this.t,
       soi: {
         pos: { ...c.pos }, orientation: c.orientation, stade: c.stade, besoins: { ...c.besoins },
-        endormie: c.endormie, mouille: c.mouille,
+        endormie: c.endormie, mouille: c.mouille, caressee: c.caresse > 0,
         porte: porte ? { id: porte.id, poids: this.poids(porte), contenu: porte.contenu } : null,
       },
       objets,
       lieux: this.lieux.filter((l) => voit(l.pos) || distance(l.pos, c.pos) <= l.rayon).map((l) => ({ ...l, pos: { ...l.pos } })),
       acteurs,
       sons,
+      lumiere: this.lumiere(),
     };
   }
 
@@ -231,6 +255,12 @@ export class Monde {
     let evenement: Effet['evenement'] = null;
     const b = c.besoins;
     c.endormie = d.geste === 'dormir';
+    this.sonDuGeste = null;
+    // Hors déplacement, elle se tourne vers ce qu'elle regarde ou ce qu'elle vise.
+    if (d.geste !== 'aller' && d.geste !== 'dormir') {
+      const visee = d.vers ?? (d.cible && d.cible !== c.porte ? this.objets.get(d.cible)?.pos : undefined);
+      if (visee && distance(visee, c.pos) > 0.05) c.orientation = Math.atan2(visee.y - c.pos.y, visee.x - c.pos.x);
+    }
 
     switch (d.geste) {
       case 'aller': {
@@ -364,7 +394,7 @@ export class Monde {
     }
     const delta = besoinsVides();
     for (const k of BESOINS) delta[k] = b[k] - avant[k];
-    return { geste: d.geste, reussi, delta, evenement };
+    return { geste: d.geste, reussi, delta, evenement, son: this.sonDuGeste };
   }
 
   private vieillirBesoins(c: Corps): void {
@@ -374,7 +404,14 @@ export class Monde {
       if (k === 'sommeil' && c.endormie) continue;
       if (k === 'contact') continue;
       const ralenti = c.endormie && (k === 'faim' || k === 'soif') ? 0.4 : 1;
-      b[k] = borner(b[k] + MONTEE[k] * facteur * ralenti);
+      // Le sommeil vient surtout la nuit.
+      const rythme = k === 'sommeil' ? 1.8 - 1.2 * this.lumiere() : 1;
+      b[k] = borner(b[k] + MONTEE[k] * facteur * ralenti * rythme);
+    }
+    if (c.caresse > 0) {
+      c.caresse--;
+      b.contact = borner(b.contact - 0.004);
+      b.securite = borner(b.securite - 0.002);
     }
     // Le besoin de contact dépend du trait de naissance et de l'habitude prise.
     // Une Müne laissée seule finit par moins réclamer ; une Müne entourée reste demandeuse.
@@ -401,13 +438,16 @@ export class Monde {
     } else {
       c.mouille = borner(c.mouille - 0.0005);
     }
-    b.chaleur = borner(b.chaleur + (c.mouille > 0.3 ? 0.0002 : -0.0002) - (this.lieuA(c.pos, 'nid') ? 0.0005 : 0));
+    // La nuit est fraîche hors du nid.
+    const auNid = !!this.lieuA(c.pos, 'nid');
+    b.chaleur = borner(b.chaleur + (c.mouille > 0.3 ? 0.0002 : -0.0002) - (auNid ? 0.0005 : -0.00021 * (1 - this.lumiere())));
     b.securite = borner(b.securite - 0.0003);
   }
 
   private emettre(pos: Vec2, hauteur: number, duree: number): void {
     // L'instant précis dans le pas est tiré au hasard à graine : plus fin que le pas, et rejouable.
     this.sonsNouveaux.push({ pos: { ...pos }, secteur: 0, hauteur, duree, t: this.t + this.hasard.indice(PAS_MS) });
+    this.sonDuGeste = { hauteur, duree };
   }
 
   appliquerEntree(e: EntreeJoueur): void {
@@ -419,6 +459,16 @@ export class Monde {
         if (this.main) o.pos = { ...this.main };
         else o.porteur = null;
       }
+      return;
+    }
+    if (e.genre === 'caresser') {
+      const c = this.munes.find((m) => m.id === e.mune);
+      if (c) c.caresse = 15;
+      return;
+    }
+    if (e.genre === 'frapper') {
+      const o = this.objets.get(e.objet);
+      if (o) this.emettre(o.pos, borner(0.3 + 0.7 * (1 - o.props.large) - 0.2 * o.contenu), o.props.resonant * (1 - 0.5 * o.contenu));
       return;
     }
     const o = this.objets.get(e.objet);

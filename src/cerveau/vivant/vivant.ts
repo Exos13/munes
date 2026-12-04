@@ -1,0 +1,889 @@
+import type { Cerveau } from '../interface';
+import type { Decision, Effet, Emotions, Geste, Lieu, Perception, Vec2 } from '../../sim/types';
+import { tirerGenome, type Genome } from '../../genome/genome';
+import { tracer } from '../organes/chemin';
+import { Alphabet } from '../organes/vecteurs';
+import { lassitudeDe, Memoire, texteDe, VISIBLES, type Recette, type Trace } from '../organes/memoire';
+
+/**
+ * Premier cerveau de J1 : il apprend ce que ses gestes lui font, et choisit d'après ce qu'il a appris.
+ *
+ *  - Perception : ce qu'elle voit devient un vecteur (organes/vecteurs). Deux choses qui se
+ *    ressemblent ont des vecteurs proches : un savoir se transporte d'une chose à l'autre.
+ *  - Mémoire : chaque geste achevé laisse une trace de ce qu'il a changé en elle (organes/memoire).
+ *  - Volonté : elle pèse chaque envie possible par ce qu'elle en attend (besoin comblé, plaisir),
+ *    par ce qu'elle ignore encore (curiosité), et par ce qu'il lui en coûte (chemin, fatigue, peur).
+ *    C'est la forme à un coup de l'inférence active : pas encore de plan sur plusieurs gestes.
+ *  - Émotions : nées de ce qui arrive, elles pèsent sur les choix et se lisent sur le corps.
+ *
+ * Rien ici ne dit « si soif, aller boire ». À la naissance, quelques savoirs innés et peu sûrs
+ * tiennent lieu d'instinct ; l'expérience les remplace dès le premier essai.
+ */
+
+const ORDRE = ['faim', 'soif', 'sommeil', 'vessie', 'intestin', 'proprete', 'chaleur', 'securite', 'contact'] as const;
+const LISIBLE = ['faim', 'soif', 'fatigue', 'vessie', 'ventre', 'saleté', 'froid', 'peur', 'solitude'];
+const POIDS = [1, 1.2, 0.8, 0.9, 0.9, 0.3, 0.8, 1, 0.7];
+
+type Connu = { pos: Vec2; genre: string; props: number[]; sorte: string; porteur: string | null };
+/** Un endroit qu'elle a appris à éviter : par peur (chute, eau profonde) ou par désagrément (se mouiller). */
+type Danger = { pos: Vec2; rayon: number; force: number; sorte: 'peur' | 'mouille' };
+
+type Envie = {
+  cle: string;
+  recette: Recette;
+  /** Texte de la recette : la clé du rappel. */
+  texte: string;
+  /** Verbe employé dans les notes. */
+  verbe: string;
+  /** Meilleure note disponible au moment du choix : rien ne la détourne à moins de la dépasser. */
+  plafond: number;
+  /** Étiquettes lisibles : en chemin, puis pendant le geste. */
+  noms: [string, string];
+  /** Nom de la chose visée, pour les notes. */
+  quoi: string;
+  cible?: string;
+  regard: string | null;
+  dest: Vec2 | null;
+  rayon: number;
+  /** Durée prévue du geste, en pas. */
+  duree: number;
+  phase: 'route' | 'geste';
+  pasRoute: number;
+  pasGeste: number;
+  /** Variation réelle des besoins accumulée pendant le geste. */
+  acc: number[];
+  agrement: number;
+  reussites: number;
+  echecs: number;
+  /** Ce qu'elle attendait, pour mesurer la surprise. */
+  attendu: number[];
+  confiance: number;
+  score: number;
+  pourquoi: string;
+  /** Elle va voir un endroit où elle a déjà trouvé cette sorte de chose, sans savoir s'il y en a. */
+  cachette?: number;
+};
+
+export type EtatVivant = {
+  graine: number;
+  tirages: number;
+  compte: number;
+  lieux: Lieu[];
+  objets: [string, Connu][];
+  traces: Trace[];
+  envie: Envie | null;
+  emotions: Emotions;
+  fatigue: number;
+  dangers: Danger[];
+  familier: number[];
+  allure: number;
+  notes: string[];
+  projet: Vec2 | null;
+  son: { vers: Vec2; pas: number } | null;
+  ignoreSon: boolean;
+  coupDOeil: Vec2 | null;
+  nouveautes: number;
+  instruite: boolean;
+  mouilleAvant: number;
+  besoinSansRemede: number;
+  lasGeste: [string, { n: number; t: number }][];
+  route: Route | null;
+  cachettes: Cachette[];
+};
+
+type Route = { dest: Vec2; pas: number; points: Vec2[] };
+/** Un endroit où elle a déjà trouvé à manger : elle y retournera voir. */
+type Cachette = { pos: Vec2; genre: string; props: number[]; sorte: string; foi: number };
+
+export type Reglages = { vecteurs: boolean; curiosite: boolean };
+
+const dist = (a: Vec2, b: Vec2): number => Math.hypot(a.x - b.x, a.y - b.y);
+const borne = (v: number): number => Math.min(1, Math.max(0, v));
+const parDuree = (g: Geste): boolean => g === 'attendre' || g === 'dormir';
+/** Temps que prend un geste bref, en pas : elle ne fait pas dix choses par seconde. */
+const TENUE: Partial<Record<Geste, number>> = { manger: 25, boire: 20, prendre: 6, poser: 6, toucher: 10, verser: 10, remplir: 12, soulager: 30 };
+/** Gestes qui occupent : ils soulagent l'ennui. Manger ou boire ne distraient pas. */
+const JEUX = new Set<Geste>(['frapper', 'prendre', 'poser', 'toucher', 'verser', 'remplir']);
+const zone = (p: Vec2): number => Math.min(9, Math.max(0, Math.floor(p.x / 4))) + 10 * Math.min(6, Math.max(0, Math.floor(p.y / 4)));
+
+const NOMS: Partial<Record<Geste, [string, string]>> = {
+  frapper: ['va frapper', 'frappe'], prendre: ['va prendre', 'prend'], manger: ['va manger', 'mange'],
+  toucher: ['va toucher', 'touche'], poser: ['pose', 'pose'], remplir: ['va remplir', 'remplit'],
+  verser: ['verse', 'verse'], boire: ['va boire', 'boit'], dormir: ['va dormir', 'dort'],
+  soulager: ['s’éloigne pour se soulager', 'se soulage'], appeler: ['appelle', 'appelle'],
+};
+
+export class CerveauVivant implements Cerveau {
+  readonly genre: string;
+  readonly genome: Genome;
+  private graine: number;
+  private tirages = 0;
+  private compte = 0;
+  private lieux = new Map<string, Lieu>();
+  private objets = new Map<string, Connu>();
+  private memoire: Memoire;
+  private envie: Envie | null = null;
+  private emotions: Emotions = { joie: 0, peur: 0, colere: 0, tristesse: 0, ennui: 0, anxiete: 0 };
+  /** Fatigue courte, de 0 à 1 : monte quand elle s'active, retombe au repos. */
+  private fatigue = 0;
+  private dangers: Danger[] = [];
+  /** Familiarité de chaque zone de la clairière, de 0 à 1. */
+  private familier: number[] = new Array<number>(70).fill(0);
+  /** Sa propre allure, apprise en marchant : cases par pas. */
+  private allure = 0.15;
+  private notes: string[] = [];
+  /** Endroit qu'elle projette d'aller voir. */
+  private projet: Vec2 | null = null;
+  private son: { vers: Vec2; pas: number } | null = null;
+  private ignoreSon = false;
+  private coupDOeil: Vec2 | null = null;
+  private nouveautes = 0;
+  private instruite = false;
+
+  private p: Perception | null = null;
+  private avant: Vec2 | null = null;
+  private dernier: 'route' | 'geste' | 'reflexe' | 'rien' = 'rien';
+  private besoinSansRemede = 0;
+  private mouilleAvant = 0;
+  /** Lassitude par sorte de geste : après plusieurs séances de tambour, elle passe à autre chose. */
+  private lasGeste = new Map<string, { n: number; t: number }>();
+  /** Besoins juste après le dernier pas : sert à savoir si un besoin a touché le fond. */
+  private apres: number[] = new Array<number>(9).fill(0);
+  /** Chemin en cours, retracé de temps en temps. */
+  private route: Route | null = null;
+  private cachettes: Cachette[] = [];
+
+  constructor(graine: number, etat?: EtatVivant, private reglages: Reglages = { vecteurs: true, curiosite: true }) {
+    this.graine = etat?.graine ?? graine;
+    this.genre = `vivant${reglages.vecteurs ? '' : '-sans-vecteurs'}${reglages.curiosite ? '' : '-sans-curiosite'}`;
+    this.genome = tirerGenome(this.graine);
+    this.memoire = new Memoire(new Alphabet(this.graine), etat ? structuredClone(etat.traces) : undefined, !reglages.vecteurs);
+    if (etat) {
+      const e = structuredClone(etat);
+      this.tirages = e.tirages;
+      this.compte = e.compte;
+      for (const l of e.lieux) this.lieux.set(l.id, l);
+      this.objets = new Map(e.objets);
+      this.envie = e.envie;
+      this.emotions = e.emotions;
+      this.fatigue = e.fatigue;
+      this.dangers = e.dangers;
+      this.familier = e.familier;
+      this.allure = e.allure;
+      this.notes = e.notes;
+      this.projet = e.projet;
+      this.son = e.son;
+      this.ignoreSon = e.ignoreSon;
+      this.coupDOeil = e.coupDOeil;
+      this.nouveautes = e.nouveautes;
+      this.instruite = e.instruite;
+      this.mouilleAvant = e.mouilleAvant;
+      this.besoinSansRemede = e.besoinSansRemede;
+      this.lasGeste = new Map(e.lasGeste);
+      this.route = e.route;
+      this.cachettes = e.cachettes;
+    }
+  }
+
+  private reel(): number {
+    this.tirages++;
+    let z = (this.graine + Math.imul(this.tirages, 0x9e3779b9)) >>> 0;
+    z = Math.imul(z ^ (z >>> 16), 0x21f0aaad);
+    z = Math.imul(z ^ (z >>> 15), 0x735a2d97);
+    return ((z ^ (z >>> 15)) >>> 0) / 4294967296;
+  }
+
+  // ───────────────────────── Savoirs de naissance ─────────────────────────
+
+  /** Instincts : des traces peu sûres, que la première expérience réelle remplace. */
+  private instruire(stade: string): void {
+    this.instruite = true;
+    const d = (v: Partial<Record<(typeof ORDRE)[number], number>>): number[] => ORDRE.map((k) => v[k] ?? 0);
+    const m = this.memoire;
+    const fruit = [0, 0.3, 0.1, 0.2, 0.1, 0, 0.9, 0.1];
+    m.inscrire({ geste: 'manger', type: 'objet', props: fruit }, d({ faim: -0.3, intestin: 0.2 }), 0, true, 0, true);
+    m.inscrire({ geste: 'dormir', type: 'rien', genre: 'ici' }, d({ sommeil: -0.007 }), 0, true, 0, true);
+    m.inscrire({ geste: 'soulager', type: 'rien', genre: 'ailleurs' }, d({ vessie: -0.6, intestin: -0.6 }), 0, true, 0, true);
+    m.inscrire({ geste: 'appeler', type: 'rien', genre: 'ici' }, d({ contact: -0.1 }), 0, true, 0, true);
+    if (stade === 'bebe') return;
+    m.inscrire({ geste: 'boire', type: 'lieu', genre: 'bassin' }, d({ soif: -0.35, vessie: 0.25 }), 0, true, 0, true);
+    m.inscrire({ geste: 'boire', type: 'lieu', genre: 'source' }, d({ soif: -0.35, vessie: 0.25 }), 0, true, 0, true);
+    m.inscrire({ geste: 'dormir', type: 'lieu', genre: 'nid' }, d({ sommeil: -0.007, chaleur: -0.3 }), 0, true, 0, true);
+    m.inscrire({ geste: 'attendre', type: 'lieu', genre: 'nid' }, d({ chaleur: -0.4, securite: -0.2 }), 0, true, 0, true);
+    m.inscrire({ geste: 'attendre', type: 'main', genre: 'main' }, d({ contact: -0.8 }), 0, true, 0, true);
+  }
+
+  // ───────────────────────── Perception ─────────────────────────
+
+  percevoir(p: Perception): void {
+    this.avant = this.p ? this.p.soi.pos : null;
+    this.p = p;
+    this.compte++;
+    if (!this.instruite) this.instruire(p.soi.stade);
+    const ici = p.soi.pos;
+    if (this.avant && this.dernier !== 'rien') {
+      const fait = dist(this.avant, ici);
+      if (fait > 0.02) this.allure += (fait - this.allure) * 0.05;
+    }
+    for (const l of p.lieux) this.lieux.set(l.id, l);
+    const vus = new Set<string>();
+    for (const o of p.objets) {
+      vus.add(o.id);
+      if (!this.objets.has(o.id)) this.nouveautes++;
+      const props = VISIBLES.map((k) => Math.round(o.props[k] * 10) / 10);
+      this.objets.set(o.id, { pos: o.pos, genre: o.genre, props, sorte: props.join(','), porteur: o.porteur });
+    }
+    if (p.soi.porte) {
+      const c = this.objets.get(p.soi.porte.id);
+      if (c) { c.pos = { ...ici }; c.porteur = 'moi'; }
+    }
+    for (const [id, c] of this.objets) {
+      if (c.porteur === 'moi' && p.soi.porte?.id !== id) c.porteur = null;
+      // Un objet cru tout proche et qui n'est plus là : la croyance tombe.
+      if (!vus.has(id) && p.soi.porte?.id !== id && dist(c.pos, ici) < 1.1) this.objets.delete(id);
+    }
+    const z = zone(ici);
+    this.familier[z] = this.familier[z]! + (1 - this.familier[z]!) * 0.002;
+    // Ce qu'elle n'a pas revu depuis longtemps redevient un peu neuf : moitié moins familier en six heures.
+    if (this.compte % 600 === 0) for (let i = 0; i < 70; i++) this.familier[i] = this.familier[i]! * 0.998;
+    if (p.sons.length && !this.ignoreSon) {
+      const s = p.sons[0]!;
+      const a = s.secteur * (Math.PI / 4);
+      this.son = { vers: { x: ici.x + Math.cos(a) * 5, y: ici.y + Math.sin(a) * 5 }, pas: this.compte };
+      this.coupDOeil = this.son.vers;
+    }
+    this.ignoreSon = false;
+  }
+
+  private lieu(genre: Lieu['genre']): Lieu | undefined {
+    for (const l of this.lieux.values()) if (l.genre === genre) return l;
+    return undefined;
+  }
+
+  // ───────────────────────── Volonté ─────────────────────────
+
+  private poids(k: number): number {
+    const g = this.genome;
+    const p = this.p!;
+    if (k === 2) return POIDS[2]! * (0.7 + 0.9 * (1 - p.lumiere)); // le sommeil pèse plus la nuit
+    if (k === 7) return POIDS[7]! * (1.5 - g.temperament.audace) * (1 + this.emotions.peur);
+    if (k === 8) return 0.3 + 0.8 * g.attention;
+    return POIDS[k]!;
+  }
+
+  /** Toutes les envies possibles à cet instant, d'après ce qu'elle perçoit et ce dont elle se souvient. */
+  private candidats(): Envie[] {
+    const p = this.p!;
+    const ici = p.soi.pos;
+    const liste: Envie[] = [];
+    const faire = (recette: Recette, quoi: string, dest: Vec2 | null, rayon: number, duree: number, plus: Partial<Envie> = {}): void => {
+      const noms = plus.noms ?? NOMS[recette.geste] ?? ['va', 'fait'];
+      const tenue = TENUE[recette.geste];
+      if (tenue && duree === 1) duree = tenue;
+      liste.push({
+        cle: `${recette.geste}|${recette.type}|${recette.genre ?? ''}|${plus.cible ?? quoi}`, recette, texte: texteDe(recette),
+        verbe: noms[1], plafond: 0, quoi, regard: plus.cible ?? null,
+        dest, rayon, duree, phase: 'route', pasRoute: 0, pasGeste: 0, acc: new Array<number>(9).fill(0), agrement: 0,
+        reussites: 0, echecs: 0, attendu: [], confiance: 0, score: 0, pourquoi: '', ...plus, noms,
+      });
+    };
+
+    // Les objets connus : pour chaque sorte, le plus proche suffit.
+    const tempo = 4 + Math.round(this.genome.pref.aigu * 4);
+    const proches = new Map<string, [string, Connu]>();
+    for (const e of this.objets) {
+      const c = e[1];
+      if (c.porteur !== null) continue;
+      const deja = proches.get(c.sorte);
+      if (!deja || dist(c.pos, ici) < dist(deja[1].pos, ici)) proches.set(c.sorte, e);
+    }
+    for (const [id, c] of proches.values()) {
+      const base = { type: 'objet' as const, props: c.props };
+      faire({ geste: 'frapper', ...base }, c.genre, c.pos, 0.8, 6 * tempo, { cible: id });
+      faire({ geste: 'manger', ...base }, c.genre, c.pos, 0.8, 1, { cible: id });
+      faire({ geste: 'toucher', ...base }, c.genre, c.pos, 0.8, 1, { cible: id });
+      if (!p.soi.porte) faire({ geste: 'prendre', ...base }, c.genre, c.pos, 0.8, 1, { cible: id });
+    }
+
+    // Rien à manger en vue : retourner là où elle en a déjà trouvé.
+    this.cachettes.forEach((c, i) => {
+      if (proches.has(c.sorte)) return;
+      faire({ geste: 'manger', type: 'objet', props: c.props }, c.genre, c.pos, 1.2, 1, { cachette: i, noms: ['va voir s’il y a à manger', 'mange'] });
+    });
+
+    // Ce qu'elle porte.
+    if (p.soi.porte) {
+      const id = p.soi.porte.id;
+      const c = this.objets.get(id);
+      if (c) {
+        const base = { type: 'objet' as const, props: c.props };
+        const etat = p.soi.porte.contenu > 0.2 ? 'plein' : 'vide';
+        faire({ geste: 'poser', ...base }, c.genre, null, 0, 1, { cible: id });
+        faire({ geste: 'frapper', ...base }, c.genre, null, 0, 6 * tempo, { cible: id });
+        faire({ geste: 'manger', ...base }, c.genre, null, 0, 1, { cible: id });
+        faire({ geste: 'verser', ...base, genre: etat }, c.genre, null, 0, 1, { cible: id });
+        faire({ geste: 'boire', ...base, genre: etat }, c.genre, null, 0, 1, { cible: id, noms: ['boit', 'boit dans ce qu’elle porte'] });
+        const eau = this.lieu('bassin') ?? this.lieu('source');
+        if (eau) {
+          const d = dist(eau.pos, ici) || 1;
+          const r = Math.max(0, eau.rayon - 0.6);
+          const dedans = { x: eau.pos.x + ((ici.x - eau.pos.x) / d) * Math.min(r, d), y: eau.pos.y + ((ici.y - eau.pos.y) / d) * Math.min(r, d) };
+          faire({ geste: 'remplir', ...base, genre: 'eau' }, c.genre, dedans, 0.3, 1, { cible: id });
+        }
+      }
+    }
+
+    // Les lieux connus.
+    for (const l of this.lieux.values()) {
+      if (l.genre === 'bassin' || l.genre === 'source') {
+        const d = dist(l.pos, ici) || 1;
+        const bord = l.rayon + 0.5;
+        const dest = d <= bord ? null : { x: l.pos.x + ((ici.x - l.pos.x) / d) * bord, y: l.pos.y + ((ici.y - l.pos.y) / d) * bord };
+        faire({ geste: 'boire', type: 'lieu', genre: l.genre }, l.genre === 'bassin' ? 'au bassin' : 'à la source', dest, 0.3, 1, { regard: l.id });
+      }
+      if (l.genre === 'nid') {
+        faire({ geste: 'attendre', type: 'lieu', genre: 'nid' }, 'au nid', l.pos, 0.8, 600 + Math.round(2400 * Math.max(p.soi.besoins.chaleur, p.soi.besoins.securite)), { regard: l.id, noms: ['rentre au nid', 'reste au nid'] });
+        faire({ geste: 'dormir', type: 'lieu', genre: 'nid' }, 'au nid', l.pos, 0.8, this.dureeSommeil(), { regard: l.id, noms: ['va dormir au nid', 'dort au nid'] });
+      }
+    }
+
+    // Sans rien ni personne.
+    faire({ geste: 'attendre', type: 'rien', genre: 'ici' }, 'sur place', null, 0, 400, { noms: ['se repose', 'se repose'] });
+    faire({ geste: 'dormir', type: 'rien', genre: 'ici' }, 'sur place', null, 0, this.dureeSommeil(), { noms: ['dort', 'dort'] });
+    faire({ geste: 'appeler', type: 'rien', genre: 'ici' }, '', null, 0, 150);
+    const nid = this.lieu('nid');
+    const presDuNid = !!nid && dist(nid.pos, ici) < 4.5;
+    faire({ geste: 'soulager', type: 'rien', genre: presDuNid ? 'nid' : 'ailleurs' }, presDuNid ? 'près du nid' : 'à l’écart', null, 0, 1, { noms: ['se soulage', 'se soulage'] });
+    if (nid && presDuNid) {
+      const d = dist(nid.pos, ici) || 1;
+      const loin = { x: nid.pos.x + ((ici.x - nid.pos.x) / d) * 6, y: nid.pos.y + ((ici.y - nid.pos.y) / d) * 6 };
+      faire({ geste: 'soulager', type: 'rien', genre: 'ailleurs' }, 'à l’écart', loin, 0.5, 1);
+    }
+
+    // La main, si elle est là.
+    const main = p.acteurs.find((a) => a.genre === 'main');
+    if (main) faire({ geste: 'attendre', type: 'main', genre: 'main' }, 'près de la main', main.pos, 1.5, 300, { regard: 'joueur', noms: ['rejoint la main', 'reste près de la main'] });
+
+    // L'inconnu : un coin peu familier, ou un bruit entendu.
+    if (!this.projet || dist(this.projet, ici) < 1.5) this.projet = this.tirerProjet();
+    faire({ geste: 'aller', type: 'rien', genre: 'inconnu' }, 'un coin de la clairière', this.projet, 1, 40, { noms: ['explore', 'regarde autour d’elle'], verbe: 'explore' });
+    if (this.son && this.compte - this.son.pas < 80) {
+      faire({ geste: 'aller', type: 'rien', genre: 'bruit' }, 'un bruit', this.son.vers, 1.5, 30, { noms: ['va voir le bruit', 'cherche d’où vient le bruit'], verbe: 'va voir' });
+    }
+    return liste;
+  }
+
+  private dureeSommeil(): number {
+    return Math.min(144000, Math.max(3000, Math.round(this.p!.soi.besoins.sommeil * 144000)));
+  }
+
+  /** Trois endroits tirés au sort : elle retient le moins familier. */
+  private tirerProjet(): Vec2 {
+    let meilleur: Vec2 = { x: 20, y: 14 };
+    let note = Infinity;
+    for (let i = 0; i < 3; i++) {
+      const c = { x: 2.5 + this.reel() * 35, y: 2.5 + this.reel() * 23 };
+      let n = this.familier[zone(c)]! * (0.5 + this.genome.pref.nouveau) + this.reel() * 0.3;
+      for (const g of this.dangers) if (dist(c, g.pos) < g.rayon + 1) n += g.force * 2;
+      if (n < note) { note = n; meilleur = c; }
+    }
+    return meilleur;
+  }
+
+  /** Ce que vaut une envie : besoin comblé, plaisir, inconnu à lever, moins ce qu'il en coûte. */
+  private peser(e: Envie, soulage: number[] | null): number {
+    const p = this.p!;
+    const g = this.genome;
+    const b = p.soi.besoins;
+    const r = this.memoire.rappeler(e.recette, e.texte);
+    const reste = e.phase === 'geste' ? Math.max(1, e.duree - e.pasGeste) : e.duree;
+    const k = parDuree(e.recette.geste) ? reste / 1000 : 1;
+    const d = e.dest ? Math.max(0, dist(e.dest, p.soi.pos) - e.rayon) : 0;
+    const pasDeRoute = e.phase === 'geste' ? 0 : d / Math.max(0.05, this.allure);
+
+    let gain = 0;
+    const sur = r.confiance * r.reussite;
+    for (let i = 0; i < 9; i++) {
+      const maintenant = b[ORDRE[i]!];
+      const apres = borne(maintenant + r.delta[i]! * k);
+      gain += this.poids(i) * (maintenant * maintenant - apres * apres);
+      if (soulage && sur * (maintenant - apres) > soulage[i]!) soulage[i] = sur * (maintenant - apres);
+    }
+    gain *= sur * (e.cachette !== undefined ? this.cachettes[e.cachette]!.foi : 1);
+
+    // La fatigue se prévoit sans souvenir : marcher fatigue, se poser repose.
+    const f = this.fatigue;
+    let fApres = borne(f + pasDeRoute * this.coutMarche());
+    if (parDuree(e.recette.geste)) fApres = borne(fApres - Math.min(reste, 600) / 1500);
+    gain += 0.5 * (f * f - fApres * fApres);
+
+    const geste = e.recette.geste;
+    const lg = this.lasGeste.get(geste);
+    const lasse = Math.exp(-0.6 * lassitudeDe(r.proche, p.t) - (lg ? 0.35 * lg.n * Math.exp(-(p.t - lg.t) / 600000) : 0));
+    // L'ennui pèse comme un besoin : se poser l'aggrave, s'occuper le soulage.
+    const ennui = this.emotions.ennui;
+    let ennuiApres = ennui;
+    if (geste === 'attendre' && e.recette.type !== 'main') ennuiApres = borne(ennui + Math.min(reste, 100) / 1200);
+    else if (e.recette.type === 'main') ennuiApres = borne(ennui - 0.5 * lasse);
+    else if (geste === 'aller') ennuiApres = borne(ennui - (0.12 + 0.4 * (e.dest ? 1 - this.familier[zone(e.dest)]! : 0)) * lasse);
+    else if (JEUX.has(geste) && r.reussite > 0.3) ennuiApres = borne(ennui - 0.3 * lasse);
+    gain += (0.2 + 0.3 * g.temperament.curiosite) * (ennui * ennui - ennuiApres * ennuiApres);
+    const plaisir = r.confiance * r.agrement * 0.5 * lasse * (1 + 2 * ennui);
+    let curiosite = 0;
+    if (this.reglages.curiosite && e.recette.geste !== 'dormir' && !p.soi.endormie) {
+      curiosite = g.temperament.curiosite * (1 - r.confiance) * (0.03 + 0.15 * ennui + 0.25 * this.besoinSansRemede) * lasse;
+      // L'ennui et le besoin sans remède la mettent en route, même vers rien de précis.
+      if (e.recette.genre === 'inconnu') curiosite += 0.4 * this.besoinSansRemede + 0.05 * g.pref.nouveau * lasse;
+    }
+
+    let cout = d * 0.004 * (1 + 1.5 * f) * (1.6 - 0.6 * p.lumiere);
+    if (e.dest) {
+      for (const z of this.dangers) {
+        const dz = dist(e.dest, z.pos);
+        if (dz < z.rayon) cout += z.force * (z.sorte === 'peur' ? 1 : 0.4);
+        else if (dz < z.rayon + 0.8 && z.sorte === 'peur') cout += z.force * (1.3 - g.temperament.audace) * 0.4;
+      }
+    }
+    // Tout geste demande un effort ; se poser n'en demande pas.
+    if (geste === 'attendre') cout += 0;
+    else if (geste === 'dormir') cout += 0.12 * Math.max(0, 1 - b.sommeil / 0.3);
+    else if (geste === 'poser') cout += 0.04 + 0.06 * g.pref.porter;
+    else cout += geste === 'aller' ? 0.03 : 0.06;
+    e.attendu = r.delta;
+    e.confiance = r.confiance;
+    e.score = gain + plaisir + curiosite - cout;
+
+    // La cause, en clair : le besoin que cette envie soulage le plus, sinon le plaisir ou la curiosité.
+    let fort = -1;
+    let part = 0.02;
+    for (let i = 0; i < 9; i++) {
+      const v = -r.delta[i]! * k * b[ORDRE[i]!] * sur;
+      if (v > part) { part = v; fort = i; }
+    }
+    if (fort >= 0) e.pourquoi = `${LISIBLE[fort]} ${b[ORDRE[fort]!].toFixed(2)}`;
+    else if (plaisir > curiosite && plaisir > 0.01) e.pourquoi = 'plaisir';
+    else if (curiosite > 0.01) e.pourquoi = r.confiance < 0.2 ? 'curiosité : jamais essayé' : 'curiosité';
+    else if (fApres < f) e.pourquoi = `lassitude ${f.toFixed(2)}`;
+    else e.pourquoi = 'sans raison forte';
+    return e.score;
+  }
+
+  private coutMarche(): number {
+    return 1 / (2000 + 6000 * this.genome.temperament.energie);
+  }
+
+  /** Pèse tout, puis tire parmi les meilleures envies : plus une envie domine, plus elle est sûre d'être choisie. */
+  private choisir(): void {
+    const liste = this.candidats();
+    const soulage = new Array<number>(9).fill(0);
+    for (const e of liste) this.peser(e, soulage);
+    this.mesurerSansRemede(soulage);
+    liste.sort((a, b) => b.score - a.score);
+    const tete = liste.slice(0, 6);
+    const temperature = this.genome.temperament.temperature * 0.1 * (1 + this.emotions.colere);
+    const haut = tete[0]!.score;
+    let somme = 0;
+    const parts = tete.map((e) => { const v = Math.exp((e.score - haut) / temperature); somme += v; return v; });
+    let tirage = this.reel() * somme;
+    let elue = tete[0]!;
+    for (let i = 0; i < tete.length; i++) {
+      tirage -= parts[i]!;
+      if (tirage <= 0) { elue = tete[i]!; break; }
+    }
+    // La durée réelle d'un moment de repos ou de jeu varie d'une fois à l'autre.
+    if (elue.recette.geste !== 'dormir' && elue.duree > 1) elue.duree = Math.round(elue.duree * (0.6 + 0.8 * this.reel()));
+    if (!elue.dest) elue.phase = 'geste';
+    elue.plafond = haut;
+    this.envie = elue;
+  }
+
+  /** Le plus fort besoin que rien de connu ne soulage : il la rend inquiète et la pousse à chercher. */
+  private mesurerSansRemede(soulage: number[]): void {
+    const b = this.p!.soi.besoins;
+    let pire = 0;
+    for (let i = 0; i < 9; i++) {
+      const v = b[ORDRE[i]!];
+      if (v > 0.4 && soulage[i]! < 0.04) pire = Math.max(pire, v * v);
+    }
+    this.besoinSansRemede = pire;
+  }
+
+  /** En cours de route ou de geste : change-t-elle d'avis ? Seulement si autre chose l'emporte nettement. */
+  private reconsiderer(): void {
+    const e = this.envie!;
+    const liste = this.candidats();
+    const soulage = new Array<number>(9).fill(0);
+    let mieux = -Infinity;
+    for (const c of liste) {
+      if (c.cle === e.cle) continue;
+      mieux = Math.max(mieux, this.peser(c, soulage));
+    }
+    const actuelle = this.peser(e, soulage);
+    this.mesurerSansRemede(soulage);
+    const endormie = this.p!.soi.endormie;
+    const seuil = 0.03 + 0.3 * this.genome.temperament.persistance + (endormie ? 0.08 + 0.15 * this.p!.soi.besoins.sommeil : 0);
+    // Dans les premiers instants, elle tient à ce qu'elle vient de choisir, même si ce n'était pas le mieux noté.
+    const tenue = e.pasRoute + e.pasGeste < 150 ? Math.max(actuelle, e.plafond) : actuelle;
+    if (mieux > tenue + seuil) {
+      this.conclure(true);
+      this.choisir();
+    }
+  }
+
+  // ───────────────────────── Décision ─────────────────────────
+
+  private rendre(geste: Geste, raison: string, plus: Partial<Decision> = {}): Decision {
+    const d: Decision = { geste, regard: null, raison, ...plus, emotions: { ...this.emotions } };
+    for (const k of Object.keys(d.emotions!) as (keyof Emotions)[]) d.emotions![k] = Math.round(d.emotions![k] * 100) / 100;
+    if (this.envie) d.pourquoi = this.envie.pourquoi;
+    if (this.notes.length) { d.notes = this.notes; this.notes = []; }
+    return d;
+  }
+
+  /** Va vers une destination en contournant ce qui lui a fait peur, sauf si c'est là qu'elle va. */
+  private aller(dest: Vec2, regard: string | null, raison: string): Decision {
+    const ici = this.p!.soi.pos;
+    const r = this.route;
+    // Le chemin se retrace si la destination a bougé, s'il date, ou si elle vient d'apprendre une crainte.
+    if (!r || dist(r.dest, dest) > 0.8 || this.compte - r.pas > 60 || !r.points.length) {
+      const audace = this.genome.temperament.audace;
+      const evites = this.dangers.filter((z) => z.force >= 0.2).map((z) => (z.sorte === 'peur'
+        ? { pos: z.pos, rayon: z.rayon, dedans: 30 * z.force, bord: 6 * z.force * (1.3 - audace) }
+        : { pos: z.pos, rayon: z.rayon, dedans: 10 * z.force, bord: 0 }));
+      this.route = { dest: { ...dest }, pas: this.compte, points: tracer(ici, dest, evites) };
+    }
+    const points = this.route!.points;
+    while (points.length > 1 && dist(points[0]!, ici) < 0.7) points.shift();
+    const vers = points.length ? points[0]! : dest;
+    return this.rendre('aller', raison, { vers, regard });
+  }
+
+  decider(): Decision {
+    const p = this.p;
+    if (!p) return { geste: 'attendre', regard: null, raison: 'rien perçu' };
+    const ici = p.soi.pos;
+
+    // Réflexe : dans l'eau profonde, elle se débat vers le bord. Ce n'est pas un choix.
+    const fond = p.lieux.find((l) => l.genre === 'eauProfonde' && dist(l.pos, ici) <= l.rayon);
+    if (fond) {
+      if (this.envie) this.envie = null;
+      this.dernier = 'reflexe';
+      const d = dist(fond.pos, ici) || 1;
+      return this.rendre('aller', 'se sauve de l’eau', { vers: { x: ici.x + ((ici.x - fond.pos.x) / d) * 3, y: ici.y + ((ici.y - fond.pos.y) / d) * 3 + (d < 0.1 ? 3 : 0) } });
+    }
+
+    if (!this.envie) this.choisir();
+    else if (this.compte % (p.soi.endormie ? 200 : 20) === 0) this.reconsiderer();
+    const e = this.envie!;
+
+    if (e.phase === 'route') {
+      // La main bouge : elle la suit des yeux et du pas.
+      if (e.recette.type === 'main') {
+        const main = p.acteurs.find((a) => a.genre === 'main');
+        if (main) e.dest = main.pos;
+      }
+      if (e.dest && dist(e.dest, ici) > e.rayon && e.pasRoute < 900) {
+        e.pasRoute++;
+        this.dernier = 'route';
+        return this.aller(e.dest, e.regard, e.noms[0]);
+      }
+      if (e.pasRoute >= 900) {
+        // Elle n'y arrive pas : elle renonce.
+        this.emotions.colere = borne(this.emotions.colere + 0.2);
+        this.envie = null;
+        this.dernier = 'rien';
+        return this.rendre('attendre', 'renonce');
+      }
+      // Arrivée à une cachette : y a-t-il de quoi ?
+      if (e.cachette !== undefined && !e.cible) {
+        const c = this.cachettes[e.cachette];
+        const vu = c ? p.objets.find((o) => o.porteur === null && this.objets.get(o.id)?.sorte === c.sorte) : undefined;
+        if (c && vu) {
+          c.foi = borne(c.foi + 0.15);
+          e.cible = vu.id;
+          e.regard = vu.id;
+          e.dest = vu.pos;
+          e.rayon = 0.8;
+          e.pasRoute++;
+          this.dernier = 'route';
+          return this.aller(vu.pos, vu.id, e.noms[0]);
+        }
+        if (c) {
+          c.foi -= 0.25;
+          if (c.foi < 0.15) this.cachettes.splice(e.cachette, 1);
+        }
+        this.emotions.colere = borne(this.emotions.colere + 0.1);
+        this.envie = null;
+        this.dernier = 'rien';
+        return this.rendre('attendre', 'ne trouve rien à manger ici', { vers: this.regarderAutour(0) });
+      }
+      // Arrivée. Ce qu'elle venait chercher est-il encore là ?
+      if (e.cible && p.soi.porte?.id !== e.cible && !p.objets.some((o) => o.id === e.cible && o.porteur === null)) {
+        this.objets.delete(e.cible);
+        this.envie = null;
+        this.dernier = 'rien';
+        return this.rendre('attendre', 'ne trouve plus ce qu’elle cherchait');
+      }
+      e.phase = 'geste';
+    }
+
+    this.dernier = 'geste';
+    const g = e.recette.geste;
+    const n = e.pasGeste;
+    const nom = e.noms[1];
+    switch (g) {
+      case 'frapper': {
+        const tempo = 4 + Math.round(this.genome.pref.aigu * 4);
+        if (n % tempo === 0) return this.rendre('frapper', nom, { cible: e.cible, regard: e.regard });
+        return this.rendre('attendre', nom, { regard: e.regard });
+      }
+      case 'attendre': {
+        if (e.recette.type === 'main') {
+          const main = p.acteurs.find((a) => a.genre === 'main');
+          if (main && dist(main.pos, ici) > 2) return this.aller(main.pos, 'joueur', e.noms[0]);
+          return this.rendre('attendre', nom, { regard: main ? 'joueur' : null, vers: main?.pos });
+        }
+        return this.rendre('attendre', nom, { vers: this.regarderAutour(n) });
+      }
+      case 'dormir':
+        return this.rendre('dormir', nom);
+      case 'appeler': {
+        if (n === 0) return this.rendre('appeler', nom, { regard: 'joueur' });
+        const main = p.acteurs.find((a) => a.genre === 'main');
+        if (main) {
+          if (dist(main.pos, ici) > 1.5) return this.aller(main.pos, 'joueur', 'rejoint la main');
+          return this.rendre('attendre', 'reste près de la main', { regard: 'joueur', vers: main.pos });
+        }
+        return this.rendre('attendre', 'guette une réponse', { vers: this.regarderAutour(n) });
+      }
+      case 'aller':
+        return this.rendre('attendre', nom, { vers: this.regarderAutour(n) });
+      default:
+        // Le geste lui-même tient en un pas ; le reste du temps, elle s'y attarde.
+        if (n === 0) return this.rendre(g, nom, { cible: e.cible, regard: e.regard });
+        return this.rendre('attendre', nom, { regard: e.regard });
+    }
+  }
+
+  /** Au repos, elle tourne la tête : vers un bruit, vers une chose connue, ou au hasard. */
+  private regarderAutour(n: number): Vec2 | undefined {
+    const ici = this.p!.soi.pos;
+    if (n % 45 === 0) {
+      if (this.son && this.compte - this.son.pas < 30) this.coupDOeil = this.son.vers;
+      else {
+        const a = this.reel() * 2 * Math.PI;
+        this.coupDOeil = { x: ici.x + Math.cos(a) * 4, y: ici.y + Math.sin(a) * 4 };
+      }
+    }
+    return this.coupDOeil ?? undefined;
+  }
+
+  // ───────────────────────── Effet ressenti, apprentissage ─────────────────────────
+
+  ressentir(ef: Effet): void {
+    const p = this.p!;
+    const g = this.genome;
+    const em = this.emotions;
+    const b = p.soi.besoins;
+
+    // Fatigue courte.
+    if (ef.geste === 'aller') this.fatigue = borne(this.fatigue + this.coutMarche());
+    else if (ef.geste === 'attendre' || ef.geste === 'dormir') this.fatigue = borne(this.fatigue - 1 / 1500);
+    else this.fatigue = borne(this.fatigue + 0.0005);
+
+    // Plaisirs de naissance : ce qui lui plaît sans combler aucun besoin.
+    let plaisir = 0;
+    if (ef.son && ef.son.duree > 0.05) {
+      this.ignoreSon = true;
+      if (ef.geste === 'frapper') plaisir += g.pref.son * ef.son.duree * (1 - 0.6 * Math.abs(ef.son.hauteur - g.pref.aigu)) * 0.25;
+    }
+    if (ef.reussi && ef.geste === 'manger' && this.envie?.cible) {
+      const c = this.objets.get(this.envie.cible);
+      if (c) {
+        const connue = this.cachettes.find((k) => k.sorte === c.sorte && dist(k.pos, c.pos) < 2.5);
+        if (connue) connue.foi = borne(connue.foi + 0.2);
+        else {
+          this.cachettes.push({ pos: { ...c.pos }, genre: c.genre, props: c.props, sorte: c.sorte, foi: 0.6 });
+          if (this.cachettes.length > 8) this.cachettes.shift();
+          this.notes.push(`retient : il y avait à manger ici (${c.genre})`);
+        }
+      }
+    }
+    if (ef.reussi) {
+      if (ef.geste === 'prendre') plaisir += g.pref.porter * 0.4;
+      if (ef.geste === 'remplir' || ef.geste === 'verser') plaisir += g.pref.eau * 0.5;
+      if (ef.geste === 'boire' && this.envie?.recette.type === 'lieu') plaisir += g.pref.eau * 0.15;
+    }
+    if (p.soi.caressee) {
+      plaisir += 0.004 + 0.008 * g.pref.main;
+      em.joie = borne(em.joie + 0.02);
+    }
+    const e = this.envie;
+    if (e && this.dernier === 'geste') {
+      if (e.recette.type === 'main') plaisir += 0.001 * g.pref.main;
+      if (e.recette.genre === 'nid' && e.recette.geste === 'attendre') plaisir += 0.0004 * g.pref.familier;
+    }
+
+    // Émotions : elles naissent de ce qui arrive et retombent d'elles-mêmes.
+    let mieux = 0;
+    for (let i = 0; i < 9; i++) {
+      const d = ef.delta[ORDRE[i]!];
+      if (d < -0.02) mieux += -d * this.poids(i);
+    }
+    em.joie = borne(em.joie * (ef.evenement ? 0.3 : 0.997) + plaisir + 0.6 * mieux);
+    em.peur = borne(em.peur * 0.998 + (ef.evenement ? 0.6 : 0) + Math.max(0, ef.delta.securite) * 2);
+    em.colere = borne(em.colere * 0.995);
+    em.tristesse = borne(em.tristesse + (b.contact * b.contact - em.tristesse) / 3000);
+    em.anxiete = borne(em.anxiete + (this.besoinSansRemede - em.anxiete) / 600);
+    const calme = Math.max(b.faim, b.soif, b.vessie, b.intestin, b.chaleur, b.securite) < 0.5;
+    if (p.soi.endormie) em.ennui = borne(em.ennui - 1 / 2000);
+    else em.ennui = borne(em.ennui + (this.dernier === 'geste' && e && parDuree(e.recette.geste) ? (calme ? 1 / 1200 : 0) : -1 / 3000) - plaisir * 3 - mieux);
+
+    // Le danger s'apprend d'un coup et s'oublie lentement, plus vite si elle repasse sans mal.
+    if (ef.evenement) {
+      const fond = ef.evenement === 'danger' ? p.lieux.find((l) => l.genre === 'eauProfonde') : undefined;
+      const pos = fond ? fond.pos : p.soi.pos;
+      const connu = this.dangers.find((z) => dist(z.pos, pos) < z.rayon + 1);
+      if (connu) connu.force = borne(connu.force + 0.5);
+      else {
+        this.dangers.push({ pos: { ...pos }, rayon: fond ? fond.rayon : 1.5, force: 0.8, sorte: 'peur' });
+        this.projet = null;
+        this.route = null;
+        this.notes.push(ef.evenement === 'danger' ? 'apprend : cette eau est trop profonde' : 'apprend : on glisse ici');
+      }
+    } else {
+      // Se mouiller : qui n'aime pas l'eau retient l'endroit et le contournera.
+      if (p.soi.mouille >= 1 && this.mouilleAvant < 1) {
+        const eau = p.lieux.find((l) => (l.genre === 'bassin' || l.genre === 'source') && dist(l.pos, p.soi.pos) <= l.rayon);
+        const degout = (1 - g.pref.eau) * 0.6;
+        if (eau && degout > 0.1) {
+          const connu = this.dangers.find((z) => z.sorte === 'mouille' && dist(z.pos, eau.pos) < 0.5);
+          if (connu) connu.force = Math.max(connu.force, degout);
+          else {
+            this.dangers.push({ pos: { ...eau.pos }, rayon: eau.rayon, force: degout, sorte: 'mouille' });
+            this.notes.push('apprend : ici on se mouille, et elle n’aime pas ça');
+          }
+        }
+      }
+      for (let i = this.dangers.length - 1; i >= 0; i--) {
+        const z = this.dangers[i]!;
+        z.force *= 1 - 1 / 1200000;
+        if (dist(z.pos, p.soi.pos) < z.rayon + 1.5) z.force -= (0.5 + g.temperament.audace) / 6000;
+        if (z.force < 0.08) {
+          this.dangers.splice(i, 1);
+          this.notes.push(z.sorte === 'peur' ? 'n’a plus peur d’un endroit qui l’effrayait' : 'ne craint plus de se mouiller à cet endroit');
+        }
+      }
+    }
+
+    this.mouilleAvant = p.soi.mouille;
+    for (let i = 0; i < 9; i++) this.apres[i] = b[ORDRE[i]!] + ef.delta[ORDRE[i]!];
+    if (!e || this.dernier !== 'geste') return;
+    // Le geste en cours : elle additionne ce qu'il lui fait.
+    e.pasGeste++;
+    for (let i = 0; i < 9; i++) e.acc[i] = e.acc[i]! + ef.delta[ORDRE[i]!];
+    e.agrement += plaisir;
+    const geste = e.recette.geste;
+    if (ef.geste === geste && !parDuree(geste) && geste !== 'aller') {
+      if (ef.reussi) e.reussites++;
+      else e.echecs++;
+    }
+    let fini = e.pasGeste >= e.duree;
+    if (geste === 'dormir' && b.sommeil < 0.04) fini = true;
+    if (geste === 'appeler' && p.acteurs.some((a) => a.genre === 'main')) fini = e.pasGeste >= e.duree + 250;
+    if (e.echecs > 0) fini = true;
+    if (fini) this.conclure(false);
+  }
+
+  /** Fin d'une envie : ce qu'elle a vécu devient un souvenir, comparé à ce qu'elle attendait. */
+  private conclure(interrompue: boolean): void {
+    const e = this.envie;
+    this.envie = null;
+    if (!e || e.phase !== 'geste' || e.pasGeste === 0) return;
+    const p = this.p!;
+    const g = e.recette.geste;
+    const duree = parDuree(g);
+    if (duree && e.pasGeste < 60) return;
+    if (interrompue && !duree && g !== 'frapper') return;
+    const k = duree ? 1000 / e.pasGeste : 1;
+    // Pour un moment qui dure, seul ce qui s'améliore s'apprend : la faim qui monte est le temps qui passe.
+    const delta = e.acc.map((v) => (duree ? Math.min(0, v) : v) * k);
+    let agrement = e.agrement * k;
+    const reussi = duree || g === 'aller' || g === 'appeler' ? true : e.reussites > 0;
+
+    if (g === 'aller') {
+      // Explorer plaît d'autant plus que le coin était neuf et qu'elle y a trouvé des choses.
+      const neuf = 1 - this.familier[zone(p.soi.pos)]!;
+      agrement += this.genome.pref.nouveau * neuf * 0.5 + Math.min(3, this.nouveautes) * 0.08 * this.genome.temperament.curiosite;
+    }
+    this.nouveautes = 0;
+
+    let surprise = 0;
+    for (let i = 0; i < 9; i++) surprise += Math.abs(delta[i]! - e.attendu[i]! * e.confiance) * (duree ? e.pasGeste / 1000 : 1);
+    // Un besoin tombé à zéro ne dit pas tout ce que le geste aurait pu combler.
+    const auFond = this.apres.map((v, i) => v <= 0.001 && delta[i]! < 0);
+    const nouvelle = this.memoire.inscrire(e.recette, delta, Math.min(1, agrement), reussi, p.t, false, auFond);
+    const lg = this.lasGeste.get(g);
+    this.lasGeste.set(g, { n: (lg ? lg.n * Math.exp(-(p.t - lg.t) / 600000) : 0) + 1, t: p.t });
+    if (e.recette.type === 'main') this.emotions.ennui = borne(this.emotions.ennui - 0.25);
+    else if (g === 'aller') this.emotions.ennui = borne(this.emotions.ennui - 0.08 - 0.25 * (1 - this.familier[zone(p.soi.pos)]!));
+    else if (JEUX.has(g) && reussi) this.emotions.ennui = borne(this.emotions.ennui - 0.1);
+    const em = this.emotions;
+    if (!reussi) {
+      const attendue = e.confiance > 0.3;
+      em.colere = borne(em.colere + (attendue ? 0.25 : 0.05));
+    } else if (surprise > 0.1 || agrement > 0.15) em.joie = borne(em.joie + Math.min(0.4, 0.5 * surprise + agrement));
+
+    if (nouvelle || surprise > 0.25) {
+      const effets: string[] = [];
+      for (let i = 0; i < 9; i++) {
+        const v = delta[i]! * (duree ? e.pasGeste / 1000 : 1);
+        if (Math.abs(v) > 0.05) effets.push(`${v < 0 ? 'moins de' : 'plus de'} ${LISIBLE[i]}`);
+      }
+      if (!reussi) effets.push('elle n’y arrive pas');
+      else if (agrement > 0.12) effets.push('ça lui plaît');
+      if (effets.length) this.notes.push(`${nouvelle ? 'découvre' : 'se ravise'} : ${e.verbe}${e.quoi ? ` (${e.quoi})` : ''} → ${effets.join(', ')}`);
+    }
+  }
+
+  // ───────────────────────── État ─────────────────────────
+
+  etat(): EtatVivant {
+    return {
+      graine: this.graine, tirages: this.tirages, compte: this.compte,
+      lieux: [...this.lieux.values()], objets: [...this.objets.entries()], traces: this.memoire.traces,
+      envie: this.envie, emotions: this.emotions, fatigue: this.fatigue, dangers: this.dangers,
+      familier: this.familier, allure: this.allure, notes: this.notes, projet: this.projet, son: this.son,
+      ignoreSon: this.ignoreSon, coupDOeil: this.coupDOeil, nouveautes: this.nouveautes, instruite: this.instruite,
+      mouilleAvant: this.mouilleAvant, besoinSansRemede: this.besoinSansRemede, lasGeste: [...this.lasGeste], route: this.route, cachettes: this.cachettes,
+    };
+  }
+
+  /** Les envies du moment et leur note, pour le diagnostic. Ne change rien à son état. */
+  examen(): string[] {
+    if (!this.p) return [];
+    const tirages = this.tirages;
+    const projet = this.projet;
+    const sans = this.besoinSansRemede;
+    const liste = this.candidats();
+    for (const e of liste) this.peser(e, null);
+    this.tirages = tirages;
+    this.projet = projet;
+    this.besoinSansRemede = sans;
+    return liste.sort((a, b) => b.score - a.score).slice(0, 8).map((e) => `${e.score.toFixed(3)} ${e.noms[0]} ${e.quoi} [${e.pourquoi}]`);
+  }
+
+  /** Ce qu'elle attend d'un geste, pour les essais et le diagnostic. */
+  souvenir(recette: Recette): { delta: number[]; agrement: number; confiance: number; reussite: number } {
+    return this.memoire.rappeler(recette);
+  }
+
+  /** Lecture pour l'affichage et le diagnostic : jamais utilisée par la simulation. */
+  apercu(): { envie: string; pourquoi: string; fatigue: number; souvenirs: number; peurs: number } {
+    return {
+      envie: this.envie ? this.envie.noms[this.envie.phase === 'route' ? 0 : 1] : '',
+      pourquoi: this.envie?.pourquoi ?? '', fatigue: this.fatigue,
+      souvenirs: this.memoire.traces.filter((t) => !t.instinct).length, peurs: this.dangers.length,
+    };
+  }
+}
