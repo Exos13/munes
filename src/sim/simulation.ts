@@ -1,0 +1,120 @@
+import type { Cerveau } from '../cerveau/interface';
+import { Journal, type Entree } from './journal';
+import { Monde, type EntreeJoueur, type EtatMonde } from './monde';
+import type { Decision, Stade, Vec2 } from './types';
+
+/** Fabrique un cerveau d'un genre donné, neuf ou restauré depuis un état sauvegardé. */
+export type Fabrique = (genre: string, graine: number, etat?: unknown) => Cerveau;
+
+export type Sauvegarde = {
+  version: 1;
+  graine: number;
+  monde: EtatMonde;
+  cerveaux: { id: string; genre: string; etat: unknown }[];
+  journal: Entree[];
+  entrees: EntreeJoueur[];
+  derniers: [string, string][];
+};
+
+/**
+ * Fait avancer le monde et les cerveaux, pas après pas.
+ * À chaque pas : entrées du joueur, perception de toutes, décisions, gestes, effets ressentis.
+ */
+export class Simulation {
+  readonly monde: Monde;
+  readonly journal: Journal;
+  private cerveaux = new Map<string, Cerveau>();
+  private entrees: EntreeJoueur[] = [];
+  /** Dernière décision journalisée par Müne, pour n'écrire que les changements. */
+  private derniers = new Map<string, string>();
+  /** Décisions du dernier pas, pour les essais et le diagnostic. */
+  dernieresDecisions = new Map<string, Decision>();
+
+  constructor(readonly graine: number, private fabrique: Fabrique, sauvegarde?: Sauvegarde) {
+    if (sauvegarde) {
+      this.monde = new Monde(sauvegarde.monde);
+      this.journal = Journal.depuis(sauvegarde.journal);
+      for (const c of sauvegarde.cerveaux) this.cerveaux.set(c.id, fabrique(c.genre, graine, c.etat));
+      this.entrees = structuredClone(sauvegarde.entrees);
+      this.derniers = new Map(sauvegarde.derniers);
+    } else {
+      this.monde = new Monde(graine);
+      this.journal = new Journal();
+    }
+  }
+
+  ajouterMune(id: string, stade: Stade, pos: Vec2, genreCerveau: string): void {
+    this.monde.ajouterMune(id, stade, pos);
+    const rang = this.monde.munes.length;
+    this.cerveaux.set(id, this.fabrique(genreCerveau, (this.graine + rang * 7919) >>> 0));
+    this.journal.ajouter(this.monde.t, 'naissance', id, { stade, cerveau: genreCerveau });
+  }
+
+  /** Programme une entrée du joueur pour un pas à venir. */
+  jouer(e: EntreeJoueur): void {
+    this.entrees.push(e);
+  }
+
+  pas(): void {
+    const m = this.monde;
+    // 1. Entrées du joueur prévues pour ce pas, dans leur ordre d'arrivée.
+    if (this.entrees.length) {
+      const reste: EntreeJoueur[] = [];
+      for (const e of this.entrees) {
+        if (e.pas > m.pas) { reste.push(e); continue; }
+        m.appliquerEntree(e);
+        this.journal.ajouter(m.t, 'main', 'joueur',
+          e.genre === 'deplacer' ? { objet: e.objet, x: e.vers.x, y: e.vers.y } : { visible: e.vers !== null });
+      }
+      this.entrees = reste;
+    }
+    // 2. Toutes perçoivent le même instant, puis décident.
+    const decisions: [string, Decision][] = [];
+    for (const c of m.munes) {
+      const cerveau = this.cerveaux.get(c.id)!;
+      cerveau.percevoir(m.percevoir(c));
+      decisions.push([c.id, cerveau.decider()]);
+    }
+    // 3. Les gestes s'appliquent dans l'ordre des naissances. Chacune ressent son effet réel.
+    for (const [id, d] of decisions) {
+      const c = m.munes.find((x) => x.id === id)!;
+      const effet = m.appliquer(c, d);
+      this.cerveaux.get(id)!.ressentir(effet);
+      this.dernieresDecisions.set(id, d);
+      const cle = `${d.geste}|${d.cible ?? ''}|${d.raison}`;
+      let cause: number | null = null;
+      if (this.derniers.get(id) !== cle) {
+        this.derniers.set(id, cle);
+        cause = this.journal.ajouter(m.t, 'decision', id, { geste: d.geste, cible: d.cible ?? null, raison: d.raison });
+      }
+      const marquant = effet.evenement !== null ||
+        (effet.reussi && ['manger', 'boire', 'frapper', 'soulager', 'prendre', 'poser', 'remplir', 'verser'].includes(d.geste));
+      if (marquant) {
+        this.journal.ajouter(m.t, 'effet', id,
+          { geste: d.geste, cible: d.cible ?? null, evenement: effet.evenement, x: Math.round(c.pos.x * 100) / 100, y: Math.round(c.pos.y * 100) / 100 }, cause);
+      }
+    }
+    m.cloreLePas();
+  }
+
+  avancer(nPas: number): void {
+    for (let i = 0; i < nPas; i++) this.pas();
+  }
+
+  sauvegarder(): Sauvegarde {
+    return {
+      version: 1,
+      graine: this.graine,
+      monde: this.monde.etat(),
+      cerveaux: [...this.cerveaux].map(([id, c]) => ({ id, genre: c.genre, etat: structuredClone(c.etat()) })),
+      journal: this.journal.exporter(),
+      entrees: structuredClone(this.entrees),
+      derniers: [...this.derniers],
+    };
+  }
+
+  /** Copie indépendante de la partie entière, à cet instant. */
+  bifurquer(): Simulation {
+    return new Simulation(this.graine, this.fabrique, this.sauvegarder());
+  }
+}

@@ -68,6 +68,17 @@ export class Journal {
     return (h >>> 0).toString(16).padStart(8, '0');
   }
 
+  /** Toutes les entrées, pour la sauvegarde. */
+  exporter(): Entree[] {
+    return this.entrees.map((e) => ({ ...e, detail: { ...e.detail } }));
+  }
+
+  static depuis(entrees: Entree[]): Journal {
+    const j = new Journal();
+    j.entrees = entrees.map((e) => ({ ...e, detail: { ...e.detail } }));
+    return j;
+  }
+
   /** Copie indépendante, pour la bifurcation d'une partie. */
   bifurquer(): Journal {
     const copie = new Journal();

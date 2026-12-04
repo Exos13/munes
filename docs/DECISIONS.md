@@ -57,8 +57,21 @@ décision plus ancienne, la plus récente prime.
 - Le style final se choisit entre trois rendus (matière feutrée, peinture, facettes). En attendant,
   le prototype utilise des formes simples animées par le code.
 
+### Choix de Flo, 4 décembre après-midi
+
+- **Style graphique : les facettes** (rendu de droite de l'image de référence). Formes simples
+  animées par le code. Le choix entre 2D et 3D se fait à J1.
+- **Son : percussions naturelles, babil mignon.**
+- **Modèle de langue : le meilleur rendu pour un coût faible.** Local pour dire et comprendre
+  (fréquent, sans délai, gratuit). Petit modèle par API pour la réflexion nocturne, avec un plafond
+  de dépense quotidien codé en dur. Les deux sont comparés à l'aveugle à J2, sur les mêmes entrées.
+
+### Ajout au document de démarrage
+
+- Un treizième geste primitif, `soulager`, absent de la liste d'origine : sans lui, vessie et
+  intestin n'avaient aucune issue.
+
 ### Décisions encore ouvertes
 
-- Le style graphique parmi les trois rendus.
-- La direction sonore : percussions naturelles ou synthétiques, babil mignon ou étrange.
-- Modèle de langue local seul, ou API pour la réflexion nocturne.
+- 2D ou 3D pour le rendu en facettes, à trancher à J1.
+- Le montant du plafond quotidien de dépense pour l'API.

@@ -1,0 +1,408 @@
+import { Hasard, type EtatHasard } from './hasard';
+import {
+  BESOINS, besoinsVides, borner, distance,
+  type Besoins, type Corps, type Decision, type Effet, type Lieu, type Objet, type ObjetVu,
+  type Perception, type Proprietes, type Son, type Stade, type Vec2,
+} from './types';
+
+export const LARGEUR = 40;
+export const HAUTEUR = 28;
+/** Durée d'un pas de simulation, en millisecondes de jeu. */
+export const PAS_MS = 100;
+const PAS_PAR_HEURE = 36000;
+
+export const VUE_PORTEE = 8;
+export const VUE_DEMI_ANGLE = Math.PI / 3; // cône de 120 degrés
+export const OUIE_PORTEE = 12;
+
+const p = (
+  creux: number, rigide: number, long: number, souple: number, large: number,
+  lourd: number, tranchant: number, comestible: number, resonant: number,
+): Proprietes => ({ creux, rigide, long, souple, large, lourd, tranchant, comestible, resonant });
+
+/** Modèles d'objets : section 4 du document de démarrage. */
+export const MODELES: Record<string, Proprietes> = {
+  coque: p(0.9, 0.8, 0.2, 0, 0.3, 0.2, 0, 0, 0.8),
+  fruit: p(0, 0.3, 0.1, 0.2, 0.1, 0.1, 0, 0.9, 0.1),
+  feuille: p(0.1, 0, 0.3, 0.9, 0.8, 0, 0, 0.1, 0),
+  branche: p(0, 0.8, 0.9, 0.1, 0.1, 0.4, 0, 0, 0.4),
+  pierre: p(0, 1, 0.1, 0, 0.2, 0.9, 0.3, 0, 0.3),
+  ecorce: p(0.6, 0.6, 0.7, 0.2, 0.5, 0.3, 0, 0, 0.5),
+};
+
+/** Montée de chaque besoin par pas, pour une jeune. Un bébé monte deux fois plus vite. */
+const MONTEE: Besoins = {
+  faim: 1 / (6 * PAS_PAR_HEURE),
+  soif: 1 / (4 * PAS_PAR_HEURE),
+  sommeil: 1 / (14 * PAS_PAR_HEURE),
+  vessie: 0,
+  intestin: 0,
+  proprete: 1 / (24 * PAS_PAR_HEURE),
+  chaleur: 0,
+  securite: 0,
+  contact: 1 / (10 * PAS_PAR_HEURE),
+};
+
+/** Entrée du joueur, datée par le numéro de pas où elle s'applique. */
+export type EntreeJoueur =
+  | { pas: number; genre: 'deplacer'; objet: string; vers: Vec2 }
+  | { pas: number; genre: 'main'; vers: Vec2 | null };
+
+export type EtatMonde = {
+  pas: number;
+  hasard: EtatHasard;
+  objets: Objet[];
+  lieux: Lieu[];
+  munes: Corps[];
+  sons: (Son & { pos: Vec2 })[];
+  main: Vec2 | null;
+  prochainId: number;
+};
+
+export class Monde {
+  pas = 0;
+  hasard: Hasard;
+  objets = new Map<string, Objet>();
+  lieux: Lieu[] = [];
+  munes: Corps[] = [];
+  /** Sons émis au pas précédent, entendus à ce pas. */
+  sons: (Son & { pos: Vec2 })[] = [];
+  private sonsNouveaux: (Son & { pos: Vec2 })[] = [];
+  main: Vec2 | null = null;
+  private prochainId = 1;
+
+  constructor(graine: number | EtatMonde) {
+    if (typeof graine === 'number') {
+      this.hasard = new Hasard(graine);
+      this.poserClairiere();
+    } else {
+      this.hasard = new Hasard(graine.hasard);
+      this.pas = graine.pas;
+      for (const o of graine.objets) this.objets.set(o.id, structuredClone(o));
+      this.lieux = structuredClone(graine.lieux);
+      this.munes = structuredClone(graine.munes);
+      this.sons = structuredClone(graine.sons);
+      this.main = graine.main ? { ...graine.main } : null;
+      this.prochainId = graine.prochainId;
+    }
+  }
+
+  get t(): number {
+    return this.pas * PAS_MS;
+  }
+
+  etat(): EtatMonde {
+    return structuredClone({
+      pas: this.pas,
+      hasard: this.hasard.etat(),
+      objets: [...this.objets.values()],
+      lieux: this.lieux,
+      munes: this.munes,
+      sons: this.sons,
+      main: this.main,
+      prochainId: this.prochainId,
+    });
+  }
+
+  private poserClairiere(): void {
+    this.lieux = [
+      { id: 'source', genre: 'source', pos: { x: 8, y: 7 }, rayon: 1 },
+      { id: 'bassin', genre: 'bassin', pos: { x: 9, y: 9.5 }, rayon: 3 },
+      { id: 'eau-profonde', genre: 'eauProfonde', pos: { x: 5, y: 14 }, rayon: 2.5 },
+      { id: 'nid', genre: 'nid', pos: { x: 30, y: 18 }, rayon: 1.5 },
+      { id: 'buisson', genre: 'buisson', pos: { x: 22, y: 6 }, rayon: 1.5 },
+    ];
+    this.ajouterObjet('coque', { x: 13, y: 11 });
+    this.ajouterObjet('coque', { x: 14.2, y: 12 });
+    this.ajouterObjet('ecorce', { x: 12, y: 6 });
+    for (let i = 0; i < 3; i++) this.ajouterObjet('fruit', this.pres({ x: 22, y: 6 }, 1.5));
+    for (let i = 0; i < 6; i++) this.ajouterObjet('feuille', this.auHasard());
+    for (let i = 0; i < 4; i++) this.ajouterObjet('branche', this.auHasard());
+    for (let i = 0; i < 3; i++) this.ajouterObjet('pierre', this.auHasard());
+  }
+
+  private auHasard(): Vec2 {
+    return { x: this.hasard.entre(3, LARGEUR - 3), y: this.hasard.entre(3, HAUTEUR - 3) };
+  }
+
+  private pres(c: Vec2, r: number): Vec2 {
+    const a = this.hasard.entre(0, 2 * Math.PI);
+    const d = this.hasard.entre(0, r);
+    return { x: c.x + Math.cos(a) * d, y: c.y + Math.sin(a) * d };
+  }
+
+  ajouterObjet(genre: string, pos: Vec2): Objet {
+    const modele = MODELES[genre];
+    if (!modele) throw new Error(`Modèle d'objet inconnu : ${genre}`);
+    const o: Objet = { id: `${genre}-${this.prochainId++}`, genre, props: { ...modele }, pos: { ...pos }, contenu: 0, porteur: null };
+    this.objets.set(o.id, o);
+    return o;
+  }
+
+  ajouterMune(id: string, stade: Stade, pos: Vec2): Corps {
+    const bebe = stade === 'bebe';
+    const c: Corps = {
+      id, stade, pos: { ...pos }, orientation: 0,
+      vitesse: bebe ? 1 : 2, force: bebe ? 0.25 : 0.6, portee: 1,
+      besoins: besoinsVides(), porte: null, endormie: false, mouille: 0,
+    };
+    this.munes.push(c);
+    return c;
+  }
+
+  lieuA(pos: Vec2, genre: Lieu['genre']): Lieu | undefined {
+    return this.lieux.find((l) => l.genre === genre && distance(l.pos, pos) <= l.rayon);
+  }
+
+  private dansEau(pos: Vec2): boolean {
+    return !!(this.lieuA(pos, 'bassin') || this.lieuA(pos, 'source') || this.lieuA(pos, 'eauProfonde'));
+  }
+
+  /** Bord de l'eau : glissant. */
+  private surBerge(pos: Vec2): boolean {
+    return this.lieux.some((l) =>
+      (l.genre === 'bassin' || l.genre === 'eauProfonde') &&
+      distance(l.pos, pos) > l.rayon && distance(l.pos, pos) <= l.rayon + 1.2);
+  }
+
+  /** Ce que le corps perçoit, et rien d'autre. */
+  percevoir(c: Corps): Perception {
+    const voit = (cible: Vec2): boolean => {
+      const d = distance(c.pos, cible);
+      if (d > VUE_PORTEE) return false;
+      if (d < 1.2) return true; // tout contre elle : perçu sans regarder
+      let ecart = Math.atan2(cible.y - c.pos.y, cible.x - c.pos.x) - c.orientation;
+      ecart = Math.atan2(Math.sin(ecart), Math.cos(ecart));
+      return Math.abs(ecart) <= VUE_DEMI_ANGLE;
+    };
+    const objets: ObjetVu[] = [];
+    for (const o of this.objets.values()) {
+      if (o.id === c.porte || !voit(o.pos)) continue;
+      objets.push({ id: o.id, genre: o.genre, props: { ...o.props, lourd: -1 }, pos: { ...o.pos }, porteur: o.porteur });
+    }
+    const porte = c.porte ? this.objets.get(c.porte) : undefined;
+    const acteurs: Perception['acteurs'] = [];
+    for (const m of this.munes) if (m.id !== c.id && voit(m.pos)) acteurs.push({ id: m.id, genre: 'mune', pos: { ...m.pos } });
+    if (this.main && voit(this.main)) acteurs.push({ id: 'joueur', genre: 'main', pos: { ...this.main } });
+    const sons: Son[] = [];
+    for (const s of this.sons) {
+      if (distance(s.pos, c.pos) > OUIE_PORTEE) continue;
+      const angle = Math.atan2(s.pos.y - c.pos.y, s.pos.x - c.pos.x);
+      const secteur = ((Math.round(angle / (Math.PI / 4)) % 8) + 8) % 8;
+      sons.push({ secteur, hauteur: s.hauteur, duree: s.duree, t: s.t });
+    }
+    return {
+      t: this.t,
+      soi: {
+        pos: { ...c.pos }, orientation: c.orientation, stade: c.stade, besoins: { ...c.besoins },
+        endormie: c.endormie, mouille: c.mouille,
+        porte: porte ? { id: porte.id, poids: this.poids(porte), contenu: porte.contenu } : null,
+      },
+      objets,
+      lieux: this.lieux.filter((l) => voit(l.pos) || distance(l.pos, c.pos) <= l.rayon).map((l) => ({ ...l, pos: { ...l.pos } })),
+      acteurs,
+      sons,
+    };
+  }
+
+  private poids(o: Objet): number {
+    return o.props.lourd + 0.5 * o.contenu;
+  }
+
+  private aPortee(c: Corps, id: string | undefined): Objet | undefined {
+    if (!id) return undefined;
+    const o = this.objets.get(id);
+    if (!o) return undefined;
+    if (o.porteur === c.id) return o;
+    return o.porteur === null && distance(o.pos, c.pos) <= c.portee ? o : undefined;
+  }
+
+  /** Applique le geste décidé selon les lois du monde, et rend ce qui est réellement arrivé. */
+  appliquer(c: Corps, d: Decision): Effet {
+    const avant = { ...c.besoins };
+    let reussi = false;
+    let evenement: Effet['evenement'] = null;
+    const b = c.besoins;
+    c.endormie = d.geste === 'dormir';
+
+    switch (d.geste) {
+      case 'aller': {
+        if (!d.vers) break;
+        const dx = d.vers.x - c.pos.x;
+        const dy = d.vers.y - c.pos.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist < 1e-6) { reussi = true; break; }
+        const charge = c.porte ? this.poids(this.objets.get(c.porte)!) : 0;
+        const allure = (c.vitesse * PAS_MS / 1000) * (1 - 0.5 * borner(charge / c.force));
+        const pasFait = Math.min(allure, dist);
+        c.orientation = Math.atan2(dy, dx);
+        // La lisière borne la clairière.
+        c.pos.x = borner(c.pos.x + (dx / dist) * pasFait, 1, LARGEUR - 1);
+        c.pos.y = borner(c.pos.y + (dy / dist) * pasFait, 1, HAUTEUR - 1);
+        reussi = true;
+        if (this.surBerge(c.pos)) {
+          const risque = c.stade === 'bebe' ? 0.002 : 0.0003;
+          if (this.hasard.reel() < risque) {
+            evenement = 'chute';
+            b.securite = borner(b.securite + 0.4);
+            c.mouille = 1;
+          }
+        }
+        break;
+      }
+      case 'prendre': {
+        const o = this.aPortee(c, d.cible);
+        if (o && !c.porte && o.porteur === null && this.poids(o) <= c.force) {
+          o.porteur = c.id;
+          c.porte = o.id;
+          reussi = true;
+        }
+        break;
+      }
+      case 'poser': {
+        const o = c.porte ? this.objets.get(c.porte) : undefined;
+        if (o) {
+          o.porteur = null;
+          o.pos = { ...c.pos };
+          c.porte = null;
+          reussi = true;
+        }
+        break;
+      }
+      case 'manger': {
+        const o = this.aPortee(c, d.cible);
+        if (o && o.props.comestible > 0.5) {
+          if (c.porte === o.id) c.porte = null;
+          this.objets.delete(o.id);
+          b.faim = borner(b.faim - 0.35);
+          b.intestin = borner(b.intestin + 0.25);
+          reussi = true;
+        }
+        break;
+      }
+      case 'boire': {
+        const o = c.porte ? this.objets.get(c.porte) : undefined;
+        if (this.lieuA(c.pos, 'bassin') || this.lieuA(c.pos, 'source')) {
+          reussi = true;
+        } else if (o && o.contenu > 0.2) {
+          o.contenu = 0;
+          reussi = true;
+        }
+        if (reussi) {
+          b.soif = borner(b.soif - 0.4);
+          b.vessie = borner(b.vessie + 0.3);
+        }
+        break;
+      }
+      case 'remplir': {
+        const o = c.porte ? this.objets.get(c.porte) : undefined;
+        if (o && o.props.creux > 0.3 && this.dansEau(c.pos)) {
+          o.contenu = o.props.creux;
+          reussi = true;
+        }
+        break;
+      }
+      case 'verser': {
+        const o = c.porte ? this.objets.get(c.porte) : undefined;
+        if (o && o.contenu > 0) {
+          o.contenu = 0;
+          reussi = true;
+        }
+        break;
+      }
+      case 'frapper': {
+        const o = this.aPortee(c, d.cible);
+        if (o) {
+          this.emettre(c.pos, borner(0.3 + 0.7 * (1 - o.props.large) - 0.2 * o.contenu), o.props.resonant * (1 - 0.5 * o.contenu));
+          reussi = true;
+        }
+        break;
+      }
+      case 'appeler':
+        this.emettre(c.pos, c.stade === 'bebe' ? 0.9 : 0.7, 0.3);
+        reussi = true;
+        break;
+      case 'toucher':
+        reussi = !!this.aPortee(c, d.cible);
+        break;
+      case 'dormir': {
+        const garni = [...this.objets.values()].some((o) => o.porteur === null && o.props.souple > 0.6 && distance(o.pos, c.pos) < 0.6);
+        b.sommeil = borner(b.sommeil - (garni ? 1.3 : 1) / (4 * PAS_PAR_HEURE));
+        if (this.lieuA(c.pos, 'nid')) b.chaleur = borner(b.chaleur - 0.0005);
+        reussi = true;
+        break;
+      }
+      case 'soulager': {
+        b.vessie = 0;
+        b.intestin = 0;
+        const nid = this.lieux.find((l) => l.genre === 'nid');
+        if (nid && distance(nid.pos, c.pos) < 4) b.proprete = borner(b.proprete + 0.2);
+        reussi = true;
+        break;
+      }
+      case 'attendre':
+        reussi = true;
+        break;
+    }
+
+    this.vieillirBesoins(c);
+    if (this.lieuA(c.pos, 'eauProfonde')) {
+      evenement = 'danger';
+      b.securite = borner(b.securite + 0.02);
+    }
+    if (c.porte) {
+      const o = this.objets.get(c.porte);
+      if (o) o.pos = { ...c.pos };
+    }
+    const delta = besoinsVides();
+    for (const k of BESOINS) delta[k] = b[k] - avant[k];
+    return { geste: d.geste, reussi, delta, evenement };
+  }
+
+  private vieillirBesoins(c: Corps): void {
+    const b = c.besoins;
+    const facteur = c.stade === 'bebe' ? 2 : 1;
+    for (const k of BESOINS) {
+      if (k === 'sommeil' && c.endormie) continue;
+      b[k] = borner(b[k] + MONTEE[k] * facteur);
+    }
+    if (this.dansEau(c.pos)) {
+      c.mouille = 1;
+      b.proprete = borner(b.proprete - 0.002);
+    } else {
+      c.mouille = borner(c.mouille - 0.0005);
+    }
+    b.chaleur = borner(b.chaleur + (c.mouille > 0.3 ? 0.0002 : -0.0002));
+    b.securite = borner(b.securite - 0.0003);
+  }
+
+  private emettre(pos: Vec2, hauteur: number, duree: number): void {
+    // L'instant précis dans le pas est tiré au hasard à graine : plus fin que le pas, et rejouable.
+    this.sonsNouveaux.push({ pos: { ...pos }, secteur: 0, hauteur, duree, t: this.t + this.hasard.indice(PAS_MS) });
+  }
+
+  appliquerEntree(e: EntreeJoueur): void {
+    if (e.genre === 'main') {
+      this.main = e.vers ? { ...e.vers } : null;
+      return;
+    }
+    const o = this.objets.get(e.objet);
+    if (!o || (o.porteur !== null && o.porteur !== 'joueur')) return;
+    o.porteur = null;
+    o.pos = { x: borner(e.vers.x, 1, LARGEUR - 1), y: borner(e.vers.y, 1, HAUTEUR - 1) };
+  }
+
+  /** Fin d'un pas : les sons deviennent audibles, le buisson redonne un fruit toutes les dix minutes. */
+  cloreLePas(): void {
+    this.sons = this.sonsNouveaux;
+    this.sonsNouveaux = [];
+    this.pas++;
+    if (this.pas % 6000 === 0) {
+      const buisson = this.lieux.find((l) => l.genre === 'buisson');
+      if (buisson) {
+        const fruits = [...this.objets.values()].filter((o) => o.genre === 'fruit' && distance(o.pos, buisson.pos) <= buisson.rayon + 0.5);
+        if (fruits.length < 3) this.ajouterObjet('fruit', this.pres(buisson.pos, buisson.rayon));
+      }
+    }
+  }
+}

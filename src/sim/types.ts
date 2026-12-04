@@ -1,0 +1,117 @@
+/** Types partagés entre le monde et les cerveaux. Un cerveau n'importe que des types d'ici. */
+
+export type Vec2 = { x: number; y: number };
+
+export const PROPRIETES = [
+  'creux', 'rigide', 'long', 'souple', 'large', 'lourd', 'tranchant', 'comestible', 'resonant',
+] as const;
+export type Propriete = (typeof PROPRIETES)[number];
+export type Proprietes = Record<Propriete, number>;
+
+export type Objet = {
+  id: string;
+  genre: string;
+  props: Proprietes;
+  pos: Vec2;
+  /** Quantité d'eau contenue, entre 0 et la valeur de « creux ». */
+  contenu: number;
+  /** Identifiant de la Müne qui le porte, « joueur », ou null. */
+  porteur: string | null;
+};
+
+export type GenreLieu = 'source' | 'bassin' | 'eauProfonde' | 'nid' | 'buisson';
+export type Lieu = { id: string; genre: GenreLieu; pos: Vec2; rayon: number };
+
+export const BESOINS = [
+  'faim', 'soif', 'sommeil', 'vessie', 'intestin', 'proprete', 'chaleur', 'securite', 'contact',
+] as const;
+export type Besoin = (typeof BESOINS)[number];
+/** 0 = comblé, 1 = urgent. */
+export type Besoins = Record<Besoin, number>;
+
+export type Stade = 'bebe' | 'jeune' | 'adulte' | 'age';
+
+export type Corps = {
+  id: string;
+  stade: Stade;
+  pos: Vec2;
+  /** Direction du regard, en radians. */
+  orientation: number;
+  /** Cases par seconde. */
+  vitesse: number;
+  force: number;
+  portee: number;
+  besoins: Besoins;
+  porte: string | null;
+  endormie: boolean;
+  /** 0 = sèche, 1 = trempée. */
+  mouille: number;
+};
+
+export type Geste =
+  | 'aller' | 'prendre' | 'poser' | 'frapper' | 'remplir' | 'verser' | 'manger' | 'boire'
+  | 'toucher' | 'appeler' | 'attendre' | 'dormir' | 'soulager';
+
+export type Decision = {
+  geste: Geste;
+  /** Identifiant de l'objet visé, s'il y en a un. */
+  cible?: string;
+  /** Destination d'un déplacement. */
+  vers?: Vec2;
+  /** Ce qu'elle regarde : un objet, un acteur, ou rien. */
+  regard: string | null;
+  /** Courte étiquette lisible, pour le journal et le diagnostic. */
+  raison: string;
+};
+
+export type ObjetVu = {
+  id: string;
+  genre: string;
+  /** Propriétés visibles. Le poids (« lourd ») ne se connaît qu'en portant l'objet : il vaut -1 ici. */
+  props: Proprietes;
+  pos: Vec2;
+  porteur: string | null;
+};
+
+export type Son = {
+  /** Secteur d'où vient le son, de 0 à 7. L'auteur n'est pas connu. */
+  secteur: number;
+  hauteur: number;
+  duree: number;
+  /** Instant précis, en millisecondes de jeu. */
+  t: number;
+};
+
+export type Perception = {
+  t: number;
+  soi: {
+    pos: Vec2;
+    orientation: number;
+    stade: Stade;
+    besoins: Besoins;
+    endormie: boolean;
+    mouille: number;
+    /** Ce qu'elle porte : son poids et son contenu se sentent. */
+    porte: { id: string; poids: number; contenu: number } | null;
+  };
+  objets: ObjetVu[];
+  lieux: Lieu[];
+  acteurs: { id: string; genre: 'mune' | 'main'; pos: Vec2 }[];
+  sons: Son[];
+};
+
+export type Effet = {
+  geste: Geste;
+  reussi: boolean;
+  /** Variation réelle de chaque besoin pendant ce pas. */
+  delta: Besoins;
+  /** Événement marquant survenu pendant le pas, s'il y en a un. */
+  evenement: 'chute' | 'danger' | null;
+};
+
+export const besoinsVides = (): Besoins => ({
+  faim: 0, soif: 0, sommeil: 0, vessie: 0, intestin: 0, proprete: 0, chaleur: 0, securite: 0, contact: 0,
+});
+
+export const distance = (a: Vec2, b: Vec2): number => Math.hypot(a.x - b.x, a.y - b.y);
+export const borner = (v: number, min = 0, max = 1): number => Math.min(max, Math.max(min, v));
