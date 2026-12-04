@@ -80,6 +80,17 @@ décision plus ancienne, la plus récente prime.
 - **Regard critique demandé par Flo.** Ne pas valider ce qui ne va pas. Chaque lot est jugé sur la
   grille du vivant et ses défauts sont écrits.
 
+### Choix de Flo, 4 décembre au soir
+
+- **Besoin de présence.** Une Müne seule peut en manquer, ce qui la pousse à appeler, communiquer
+  ou jouer. L'habitude atténue ce manque, et chaque Müne est différente : certaines demandent plus
+  d'attention que d'autres. Modèle retenu dans le corps : un trait de naissance (`attention`), une
+  habitude (`accoutumance`) qui s'installe en trois jours environ, plafonnée selon le trait, et que
+  dix minutes de présence défont de moitié.
+- **Rattrapage de l'absence : choix laissé à Claude.** Ordre retenu : d'abord le pas grossier hors
+  écran et la scène d'arrivée, qui ne touchent pas au jeu en direct. Le calcul d'avance n'est
+  ajouté que si les mesures du cerveau complet le rendent nécessaire.
+
 ### Ajout au document de démarrage
 
 - Un treizième geste primitif, `soulager`, absent de la liste d'origine : sans lui, vessie et

@@ -178,6 +178,18 @@ export class CerveauTemoin implements Cerveau {
       return { geste: 'attendre', regard: null, raison: 'reste à l’abri' };
     }
 
+    // Manque de présence : rejoindre la main si elle est là, sinon appeler de temps en temps.
+    if (b.contact > 0.6 && b.sommeil < 0.85) {
+      const main = p.acteurs.find((a) => a.genre === 'main');
+      if (main) {
+        if (dist(main.pos, pos) > 1.5) return this.aller(main.pos, 'joueur', 'rejoint la main');
+        return { geste: 'attendre', regard: 'joueur', raison: 'reste près de la main' };
+      }
+      // Plus le manque est fort, plus elle appelle souvent : d'un appel toutes les deux heures à un toutes les quatre minutes.
+      const insistance = (b.contact - 0.6) / 0.4;
+      if (this.reel() < 0.00001 + 0.0004 * insistance) return { geste: 'appeler', regard: 'joueur', raison: 'appelle' };
+    }
+
     if (b.sommeil > 0.7) {
       if (nid && dist(nid.pos, pos) > nid.rayon - 0.3) return this.aller(nid.pos, nid.id, 'rentre au nid');
       if (nid || b.sommeil > 0.9) return { geste: 'dormir', regard: null, raison: 's’endort' };

@@ -1,6 +1,6 @@
 # Journal d'avancement
 
-## 4 décembre 2026 — J0, deuxième lot
+## 4 décembre 2026 — J0, page jouable
 
 Jalon en cours : **J0 · Socle**, sur la branche `j0-socle`.
 
@@ -12,7 +12,12 @@ Jalon en cours : **J0 · Socle**, sur la branche `j0-socle`.
   treize gestes, neuf besoins, perception locale (vue en cône, ouïe sans auteur, poids senti en portant).
 - `src/cerveau/interface.ts` et `src/cerveau/temoin/` : interface de cerveau et cerveau témoin à seuils.
 - `src/sim/simulation.ts` : boucle d'un pas, entrées du joueur datées, sauvegarde, bifurcation.
-- `src/essais/` : Rejouer, Sauvegarde, Non-omniscience, une journée du témoin, mesures. 17 essais passent, dont la grille du vivant (`vivant.test.ts`).
+- `src/essais/` : Rejouer, Sauvegarde, Non-omniscience, une journée du témoin, mesures, grille du
+  vivant (`vivant.test.ts`), besoin de présence (`contact.test.ts`). 18 essais passent.
+- `index.html`, `src/ui/` : page jouable. Rendu en facettes, vue de trois quarts, main à la souris et
+  au toucher (saisir, porter, poser), vitesses 1, 8 et 60, sauvegarde dans le navigateur, export et
+  import d'un fichier, panneau de diagnostic. Vérifiée dans un navigateur sans affichage : rendu sans
+  erreur, saisie et dépôt d'une coque, sauvegarde et rechargement.
 
 ### Mesures (machine de développement dans le nuage, cerveau témoin)
 
@@ -50,6 +55,30 @@ Ce qui reste mauvais, et que le cerveau témoin ne réglera pas :
 
 Ces chiffres sont la ligne de base que le cerveau complet devra battre à J1.
 
+### Regard critique : le besoin de présence
+
+Première version mesurée sur cinq jours, deux Münes aux traits opposés :
+
+- Elles appelaient 3 000 à 7 000 fois par jour, soit toutes les dix secondes.
+- Toutes deux devenaient totalement muettes au troisième jour, avec la même habitude finale : le
+  trait de naissance ne décidait que du délai, pas du caractère.
+- Dix minutes de visite par jour n'auraient jamais suffi à défaire l'habitude.
+
+Corrigé. Après correction, sur cinq jours de solitude : la très demandeuse appelle encore environ
+200 fois par jour et son manque reste à 0,92 ; la peu demandeuse passe de 206 à 50 appels par jour
+et s'installe dans la solitude. Non mesuré : l'effet réel de visites quotidiennes.
+
+### Regard critique : la page jouable
+
+- **La Müne est trop petite pour qu'on lise une expression.** On est loin de l'image de référence.
+  Une caméra qui zoome sur elle sera nécessaire à J1.
+- Le sol est fait de grandes plages carrées, et la main est grossière.
+- La simulation tourne dans le fil d'affichage, pas encore dans un fil séparé.
+- La sauvegarde utilise le stockage simple du navigateur, pas encore IndexedDB.
+- Les entrées du joueur ne sont pas encore enregistrées pour rejouer une séance depuis la page.
+- Rien n'avance quand la page est fermée : le rattrapage de l'absence n'est pas écrit.
+- Les yeux suivent ce qu'elle regarde, mais aucune émotion n'est encore affichée.
+
 ### Simplifications à connaître
 
 - La vue n'est pas arrêtée par les obstacles.
@@ -61,12 +90,12 @@ Ces chiffres sont la ligne de base que le cerveau complet devra battre à J1.
 
 ### Reste à faire pour J0
 
-1. Rendu en facettes simples, vue de trois quarts, et page jouable (`npm run dev`).
-2. Main du joueur à la souris et au toucher.
-3. Sauvegarde dans le navigateur, export et import d'un fichier.
-4. Horloge accélérée et bifurcation depuis l'interface.
+1. Porte de J0 à jouer par Flo : `npm install`, `npm run dev`, puis la page indiquée.
+2. Mesure sur le téléphone de Flo.
+3. Enregistrement des entrées du joueur et bouton « rejouer » dans la page.
+4. Simulation dans un fil séparé, sauvegarde IndexedDB.
 5. Passage des âges, loi de couverture.
-6. Mesure sur le téléphone de Flo.
+6. Pas grossier hors écran et scène d'arrivée.
 
 ### Porte de J0
 

@@ -36,5 +36,6 @@ Ce dépôt contient le prototype jouable : une clairière, une main, jusqu'à qu
 ## Commandes
 
 - `npm install` : installer les outils.
-- `npm test` : lancer tous les essais.
+- `npm run dev` : lancer la page jouable.
+- `npm test` : lancer tous les essais (environ une minute).
 - `npm run typecheck` : vérifier les types.

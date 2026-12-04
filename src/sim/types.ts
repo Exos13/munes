@@ -48,6 +48,10 @@ export type Corps = {
   mouille: number;
   /** Vrai tant qu'elle est dans l'eau profonde. */
   danger: boolean;
+  /** Trait de naissance : à quel point elle a besoin de présence, de 0 à 1. Viendra du génome. */
+  attention: number;
+  /** Habitude de la solitude, de 0 à 1. Monte quand le manque dure, redescend au contact. */
+  accoutumance: number;
 };
 
 export type Geste =

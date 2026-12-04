@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MÜNES — J0</title>
+  <link rel="icon" href="data:,">
+  <style>
+    body { margin: 0; background: #1f2a22; color: #f3ead2; font: 15px/1.5 system-ui, sans-serif; }
+    main { max-width: 1010px; margin: 0 auto; padding: 12px; }
+    canvas { width: 100%; height: auto; display: block; border-radius: 10px; touch-action: none; cursor: none; }
+    #fiche { margin: 10px 0 6px; font-size: 16px; }
+    .barre { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    button, label.bouton { background: #33453a; color: inherit; border: 1px solid #55705e; border-radius: 8px; padding: 6px 12px; font: inherit; cursor: pointer; }
+    button.actif { background: #e0683a; border-color: #e0683a; }
+    #message { opacity: .8; margin-left: 6px; }
+    details { margin-top: 10px; }
+    .jauge { display: grid; grid-template-columns: 120px 1fr; align-items: center; gap: 8px; margin: 3px 0; background: #2a3830; border-radius: 4px; position: relative; height: 18px; }
+    .jauge span { padding-left: 6px; z-index: 1; font-size: 13px; }
+    .jauge i { position: absolute; left: 120px; top: 3px; bottom: 3px; background: #e0683a; border-radius: 3px; max-width: calc(100% - 126px); }
+    input[type=file] { display: none; }
+  </style>
+</head>
+<body>
+  <main>
+    <canvas id="scene"></canvas>
+    <p id="fiche">…</p>
+    <div class="barre">
+      <button data-vitesse="0">Pause</button>
+      <button data-vitesse="1" class="actif">×1</button>
+      <button data-vitesse="8">×8</button>
+      <button data-vitesse="60">×60</button>
+      <button id="sauver">Sauvegarder</button>
+      <button id="charger">Charger</button>
+      <button id="exporter">Exporter</button>
+      <label class="bouton">Importer<input id="importer" type="file" accept="application/json"></label>
+      <button id="nouvelle">Nouvelle partie</button>
+      <span id="message"></span>
+    </div>
+    <details>
+      <summary>Diagnostic</summary>
+      <div id="jauges"></div>
+    </details>
+  </main>
+  <script type="module" src="/src/ui/main.ts"></script>
+</body>
+</html>

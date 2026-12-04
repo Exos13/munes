@@ -43,8 +43,8 @@ export class Simulation {
     }
   }
 
-  ajouterMune(id: string, stade: Stade, pos: Vec2, genreCerveau: string): void {
-    this.monde.ajouterMune(id, stade, pos);
+  ajouterMune(id: string, stade: Stade, pos: Vec2, genreCerveau: string, attention?: number): void {
+    this.monde.ajouterMune(id, stade, pos, attention);
     const rang = this.monde.munes.length;
     this.cerveaux.set(id, this.fabrique(genreCerveau, (this.graine + rang * 7919) >>> 0));
     this.journal.ajouter(this.monde.t, 'naissance', id, { stade, cerveau: genreCerveau });
@@ -62,9 +62,13 @@ export class Simulation {
       const reste: EntreeJoueur[] = [];
       for (const e of this.entrees) {
         if (e.pas > m.pas) { reste.push(e); continue; }
+        const visibleAvant = m.main !== null;
         m.appliquerEntree(e);
-        this.journal.ajouter(m.t, 'main', 'joueur',
-          e.genre === 'deplacer' ? { objet: e.objet, x: e.vers.x, y: e.vers.y } : { visible: e.vers !== null });
+        // Les simples déplacements de la main ne sont pas journalisés : seulement ses gestes
+        // et ses entrées ou sorties de scène.
+        if (e.genre === 'saisir') this.journal.ajouter(m.t, 'main', 'joueur', { geste: 'saisir', objet: e.objet });
+        else if (e.genre === 'deplacer') this.journal.ajouter(m.t, 'main', 'joueur', { geste: 'poser', objet: e.objet, x: e.vers.x, y: e.vers.y });
+        else if (visibleAvant !== (e.vers !== null)) this.journal.ajouter(m.t, 'main', 'joueur', { geste: e.vers ? 'entre' : 'sort' });
       }
       this.entrees = reste;
     }

@@ -45,6 +45,7 @@ const MONTEE: Besoins = {
 
 /** Entrée du joueur, datée par le numéro de pas où elle s'applique. */
 export type EntreeJoueur =
+  | { pas: number; genre: 'saisir'; objet: string }
   | { pas: number; genre: 'deplacer'; objet: string; vers: Vec2 }
   | { pas: number; genre: 'main'; vers: Vec2 | null };
 
@@ -139,12 +140,13 @@ export class Monde {
     return o;
   }
 
-  ajouterMune(id: string, stade: Stade, pos: Vec2): Corps {
+  ajouterMune(id: string, stade: Stade, pos: Vec2, attention?: number): Corps {
     const bebe = stade === 'bebe';
     const c: Corps = {
       id, stade, pos: { ...pos }, orientation: 0,
       vitesse: bebe ? 1 : 2, force: bebe ? 0.25 : 0.6, portee: 1,
       besoins: besoinsVides(), porte: null, endormie: false, mouille: 0, danger: false,
+      attention: attention ?? this.hasard.entre(0.2, 1), accoutumance: 0,
     };
     this.munes.push(c);
     return c;
@@ -370,10 +372,29 @@ export class Monde {
     const facteur = c.stade === 'bebe' ? 2 : 1;
     for (const k of BESOINS) {
       if (k === 'sommeil' && c.endormie) continue;
+      if (k === 'contact') continue;
       const ralenti = c.endormie && (k === 'faim' || k === 'soif') ? 0.4 : 1;
       b[k] = borner(b[k] + MONTEE[k] * facteur * ralenti);
     }
-    if (this.main && distance(this.main, c.pos) <= 3) b.contact = borner(b.contact - 0.001);
+    // Le besoin de contact dépend du trait de naissance et de l'habitude prise.
+    // Une Müne laissée seule finit par moins réclamer ; une Müne entourée reste demandeuse.
+    const entouree = (this.main !== null && distance(this.main, c.pos) <= 3) ||
+      this.munes.some((m) => m.id !== c.id && distance(m.pos, c.pos) <= 2);
+    // L'habitude a un plafond propre à chacune : une Müne très demandeuse ne s'habitue jamais tout à fait.
+    const habitudeMax = 1 - 0.8 * c.attention;
+    const plafond = 1 - 0.5 * c.accoutumance;
+    if (entouree) {
+      b.contact = borner(b.contact - 0.001);
+      // Dix minutes de présence défont la moitié de l'habitude prise.
+      c.accoutumance = borner(c.accoutumance - 0.05 / 600);
+    } else {
+      const montee = MONTEE.contact * facteur * (0.4 + 1.2 * c.attention);
+      b.contact = Math.min(plafond, b.contact + montee);
+      // Le manque qui dure installe l'habitude, lentement : environ trois jours.
+      if (b.contact >= Math.min(0.6, plafond - 0.02)) {
+        c.accoutumance = borner(c.accoutumance + (habitudeMax - c.accoutumance) / (72 * PAS_PAR_HEURE));
+      }
+    }
     if (this.dansEau(c.pos)) {
       c.mouille = 1;
       b.proprete = borner(b.proprete - 0.002);
@@ -392,10 +413,20 @@ export class Monde {
   appliquerEntree(e: EntreeJoueur): void {
     if (e.genre === 'main') {
       this.main = e.vers ? { ...e.vers } : null;
+      // Ce que la main tient la suit. Si la main se retire, l'objet reste où il était.
+      for (const o of this.objets.values()) {
+        if (o.porteur !== 'joueur') continue;
+        if (this.main) o.pos = { ...this.main };
+        else o.porteur = null;
+      }
       return;
     }
     const o = this.objets.get(e.objet);
     if (!o || (o.porteur !== null && o.porteur !== 'joueur')) return;
+    if (e.genre === 'saisir') {
+      o.porteur = 'joueur';
+      return;
+    }
     o.porteur = null;
     o.pos = { x: borner(e.vers.x, 1, LARGEUR - 1), y: borner(e.vers.y, 1, HAUTEUR - 1) };
   }
