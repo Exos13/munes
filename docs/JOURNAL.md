@@ -5,6 +5,13 @@
 Flo, de retour après 2,7 heures : **une fenêtre « elle a vécu sans toi » impossible à fermer**, donc
 plus d'accès au menu. Puis : passer à la suite, faire évoluer le projet, corriger ce qui est mauvais.
 
+**Écart à signaler.** Cette étape a été écrite sans avoir relu `docs/DECISIONS.md` : une autre
+session avait entre-temps fixé avec Flo la boucle de jeu (outils du joueur, imitation) et proposé
+l'ordre « couper et lancer, puis imitation, puis plan ». Le buisson va dans le sens de ces décisions
+(un outil que la Müne finit par employer seule, un geste de la main qu'elle remarque et reprend,
+une trace à lire au retour), mais il a pris la place prévue pour couper et lancer, et le plan est
+arrivé avant l'imitation. Rien n'est à défaire ; l'ordre est repris ci-dessous.
+
 ### Le blocage au retour
 
 Reproduit sur un téléphone émulé et ralenti : aucune erreur, mais rejouer 2,7 heures prenait
@@ -70,10 +77,15 @@ difficulté.
 
 ### Prochaine tâche
 
-1. Avis de Flo : voit-on une intention quand elle a faim ? Le buisson donne-t-il envie d'aider ou de montrer ?
-2. Généraliser le plan (poser pour prendre, remplir pour boire plus loin, garnir le nid), ou une
-   seconde Müne : à décider selon son avis.
-3. Pas grossier hors écran. Mesure sur un vrai téléphone.
+Dans l'ordre des décisions de fin de soirée, sous réserve de l'accord de Flo :
+
+1. Avis de Flo sur le buisson : voit-on une intention quand elle a faim ? A-t-on envie de secouer, de montrer ?
+2. **Couper et lancer**, deux outils du joueur, joués d'abord sur le cerveau témoin (essai du jouet).
+   Secouer le buisson est un premier geste de ce genre, à juger comme jouet lui aussi.
+3. **Imitation** d'un geste de la main : aujourd'hui elle s'intéresse à ce que la main a touché, elle
+   ne reprend pas le geste vu.
+4. Généraliser le plan (poser pour prendre, remplir pour boire plus loin), blessure et soin.
+5. Pas grossier hors écran. Mesure sur un vrai téléphone.
 
 ---
 
