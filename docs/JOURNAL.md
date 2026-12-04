@@ -1,5 +1,31 @@
 # Journal d'avancement
 
+## 4 décembre 2026, fin de soirée — conception : la boucle de jeu
+
+Aucun code dans cette session. Flo craint un jeu trop intellectuel, sans plaisir d'action. Décisions
+écrites dans `docs/DECISIONS.md` (section du même nom) : plusieurs outils, chaque outil est une
+question posée au cerveau, boucle en cinq temps (faire, réagir, imiter, faire seule, nouvel outil),
+la main peut blesser ou tuer par inadvertance ou par volonté.
+
+### Regard critique
+
+- **Le prototype n'a aujourd'hui aucun geste plaisant en lui-même.** Déplacer, faire sonner, donner
+  et caresser servent la relation ; aucun n'est un jouet. C'est le manque le plus grave pour le jeu.
+- **L'imitation n'existe pas** (« montrer n'est pas enseigner », voir plus bas) : les temps 3 et 4
+  de la boucle sont entièrement à écrire.
+- **Rien ne dit encore que la boucle amuse** : elle est écrite, pas jouée.
+
+### Prochaine tâche
+
+Remplace l'ordre proposé plus bas, sous réserve de l'accord de Flo :
+
+1. **Couper et lancer**, joués d'abord sur le cerveau témoin (essai du jouet).
+2. **Réactions distinctes** des Münes à ces deux outils, puis **imitation** d'un geste de la main.
+3. **Plan sur plusieurs gestes**, pour qu'elle refasse seule ce qu'elle a appris.
+4. Toujours dus : balayage d'âmes en essai, mesure sur un vrai téléphone, à-coup du sol.
+
+---
+
 ## 4 décembre 2026, soir — J1b, présence et apprivoisement
 
 Retour de Flo après avoir joué J1a : la direction du dessin est bonne, le son convient, mais **elle

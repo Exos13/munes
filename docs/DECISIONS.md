@@ -146,3 +146,49 @@ Toujours ouvert : montant du plafond quotidien d'interface de langage (propositi
   voir un programme. L'écran garde son humeur et sa relation au joueur.
 - **Glisser sur le sol promène la vue** ; la main reste posée où le doigt a touché.
 
+## 4 décembre 2026, fin de soirée — boucle de jeu : outils et imitation
+
+Discussion de conception, sans code. Crainte de Flo : que le jeu repose sur l'intellect (observer,
+comprendre) plus que sur le plaisir des actions et des boucles, et que « Tamagotchi amélioré puis
+gestion » ne suffise pas à plaire, la progression étant plus lente que dans Les Fouloïdes.
+
+### Choix de Flo
+
+- **Plusieurs outils et plusieurs verbes**, comme dans Les Fouloïdes : couper, miner, donner des
+  objets, etc. Pas un verbe unique.
+- **Le cerveau reste le cœur du jeu et sert aussi de multiplicateur** : c'est lui qui fait qu'une
+  même action ne donne pas deux fois le même résultat.
+- **La main peut blesser ou tuer une Müne**, par inadvertance (un coup d'outil mal placé) comme par
+  volonté. Ce n'est pas un verbe du jeu, c'est une conséquence possible des outils, et le cerveau
+  des autres Münes doit en tenir compte.
+
+### Règle retenue (proposée par Claude, acceptée par Flo)
+
+- **Chaque outil est une question posée au cerveau.** Un outil qui n'agit que sur le décor, sans
+  réaction distincte d'une Müne à l'autre, n'entre pas dans le jeu.
+- **La boucle en cinq temps**, qui relie le geste rapide à la progression lente :
+  1. le joueur fait (plaisir immédiat du geste) ;
+  2. la Müne regarde et réagit selon son âme, son humeur, son vécu ;
+  3. elle imite, mal, à sa manière ;
+  4. elle le fait seule, y compris pendant l'absence, ce qui laisse une trace à lire au retour ;
+  5. le joueur reçoit un nouvel outil, et la boucle repart un cran plus haut.
+- **Les outils du joueur deviennent ceux des Münes.** C'est le passage du soin à la gestion : de
+  « je fais » à « elles font, je fournis et j'oriente ». Les outils gardent la même grammaire de
+  geste du début à la fin (toucher, glisser, tenir).
+
+### Propositions de Claude, à confirmer par Flo
+
+- **Trois outils pour commencer** : donner (déjà en place), couper, lancer. Miner et les suivants
+  viennent comme récompenses du temps 5.
+- **Essai du jouet** : chaque nouvel outil est d'abord joué deux minutes sur le cerveau témoin. Si
+  le geste n'est pas plaisant sans le cerveau vivant, on le refait avant de le brancher.
+- **Ordre de la suite de J1** : couper et lancer, puis l'imitation d'un geste de la main, avant le
+  plan sur plusieurs gestes. Le plan sert surtout le temps 4 ; l'imitation donne au joueur un rôle
+  que lui seul remplit.
+
+### Encore ouvert
+
+- Blessure avant la mort, ou mort directe ? Mort définitive ou non ?
+- Ce que retient une Müne témoin (peur de l'outil, de la main, du lieu) et pour combien de temps.
+  La décision « une peur ne s'efface pas, un nouvel apprentissage la recouvre » s'applique.
+- Garde-fou contre le coup involontaire au doigt sur un petit écran, sans retirer le risque.
