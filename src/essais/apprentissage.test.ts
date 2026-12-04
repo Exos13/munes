@@ -68,9 +68,9 @@ describe('Apprentissage par le vécu', () => {
         if (d.geste === 'appeler') {
           nombre++;
           if (repond) {
-            // La main arrive deux secondes après l'appel, tout près d'elle, et reste quarante secondes.
+            // La main arrive deux secondes après l'appel, à portée de présence, et reste quarante secondes.
             const pos = s.monde.munes[0]!.pos;
-            s.jouer({ pas: s.monde.pas + 20, genre: 'main', vers: { x: pos.x + 1, y: pos.y } });
+            s.jouer({ pas: s.monde.pas + 20, genre: 'main', vers: { x: pos.x + 2.8, y: pos.y } });
             retrait = s.monde.pas + 420;
           }
         }
@@ -84,6 +84,66 @@ describe('Apprentissage par le vécu', () => {
     console.log(`APPEL avec réponse : ${avec.nombre} appels, effet attendu sur la solitude ${avec.valeur.toFixed(2)} · sans réponse : ${sans.nombre} appels, effet attendu ${sans.valeur.toFixed(2)}`);
     expect(avec.valeur).toBeLessThan(sans.valeur - 0.05);
     expect(sans.valeur).toBeGreaterThan(-0.05);
+  });
+});
+
+describe('Apprivoisement', () => {
+  it('une main calme gagne sa confiance, une main brusque la perd', () => {
+    const dix = (brusque: boolean): { debut: number; fin: number; ecarts: number } => {
+      const s = new Simulation(55, fabriquer);
+      s.ajouterMune('mune-1', 'jeune', { x: 20, y: 14 }, 'vivant', undefined, 3);
+      s.avancer(300);
+      const cerveau = s.cerveau('mune-1') as CerveauVivant;
+      const debut = cerveau.apercu().confiance;
+      let main = { x: 24, y: 14 };
+      let ecarts = 0;
+      for (let i = 0; i < 6000; i++) {
+        const pos = s.monde.munes[0]!.pos;
+        if (brusque) {
+          // La main s'agite tout près d'elle, d'un côté puis de l'autre.
+          main = { x: pos.x + (i % 6 < 3 ? 1.6 : -1.6), y: pos.y + 0.4 };
+        } else {
+          // La main la suit sans hâte et se tient à trois cases.
+          const dx = pos.x + 3 - main.x;
+          const dy = pos.y - main.y;
+          const d = Math.hypot(dx, dy);
+          if (d > 0.05) main = { x: main.x + (dx / d) * Math.min(0.08, d), y: main.y + (dy / d) * Math.min(0.08, d) };
+        }
+        s.jouer({ pas: s.monde.pas, genre: 'main', vers: main });
+        s.pas();
+        if (s.dernieresDecisions.get('mune-1')!.raison === 's’écarte de la main') ecarts++;
+      }
+      return { debut, fin: cerveau.apercu().confiance, ecarts };
+    };
+    const calme = dix(false);
+    const brusque = dix(true);
+    console.log(`CONFIANCE en dix minutes · main calme : ${calme.debut.toFixed(2)} → ${calme.fin.toFixed(2)}, ${(calme.ecarts / 10).toFixed(0)} s à s'écarter · main brusque : ${brusque.debut.toFixed(2)} → ${brusque.fin.toFixed(2)}, ${(brusque.ecarts / 10).toFixed(0)} s à s'écarter`);
+    expect(calme.fin).toBeGreaterThan(calme.debut + 0.1);
+    expect(brusque.fin).toBeLessThan(brusque.debut);
+    expect(brusque.ecarts).toBeGreaterThan(calme.ecarts + 100);
+  });
+
+  it('elle mange dans la main quand elle a assez faim ou assez confiance', () => {
+    const s = new Simulation(56, fabriquer);
+    s.ajouterMune('mune-1', 'jeune', { x: 20, y: 14 }, 'vivant', undefined, 3);
+    s.avancer(HEURE);
+    // Elle a faim, et il n'y a plus d'autre fruit que celui que la main lui tend, immobile, à trois cases d'elle.
+    s.monde.munes[0]!.besoins.faim = 0.75;
+    const fruit = [...s.monde.objets.values()].find((o) => o.genre === 'fruit' && o.porteur === null)!;
+    const pos = s.monde.munes[0]!.pos;
+    s.jouer({ pas: s.monde.pas, genre: 'main', vers: { x: pos.x + 3, y: pos.y } });
+    s.jouer({ pas: s.monde.pas, genre: 'saisir', objet: fruit.id });
+    let mange = -1;
+    for (let i = 0; i < 12000 && mange < 0; i++) {
+      for (const o of [...s.monde.objets.values()]) if (o.genre === 'fruit' && o.id !== fruit.id) s.monde.objets.delete(o.id);
+      s.pas();
+      if (!s.monde.objets.has(fruit.id)) mange = i;
+    }
+    s.avancer(5);
+    const notes = s.journal.exporter().filter((e) => e.genre === 'cerveau').map((e) => String(e.detail.note));
+    console.log(`DON faim ${s.monde.munes[0]!.besoins.faim.toFixed(2)} · fruit mangé dans la main après ${mange < 0 ? 'jamais' : `${(mange / 10).toFixed(0)} s`} · confiance ${(s.cerveau('mune-1') as CerveauVivant).apercu().confiance.toFixed(2)}`);
+    expect(mange).toBeGreaterThanOrEqual(0);
+    expect(notes).toContain('ose manger dans ta main pour la première fois');
   });
 });
 

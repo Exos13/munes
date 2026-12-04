@@ -76,6 +76,11 @@ export type Decision = {
   notes?: string[];
   /** Émotions du moment, de 0 à 1. Servent au jeu d'acteur, jamais aux lois du monde. */
   emotions?: Emotions;
+  /** Allure voulue pour un déplacement : 1 = le pas normal, moins pour flâner, plus pour courir. */
+  allure?: number;
+  /** Éveil, de 0 (somnolente) à 1 (très vive), et confiance envers la main, de 0 à 1 : pour le jeu d'acteur. */
+  eveil?: number;
+  confiance?: number;
 };
 
 export const EMOTIONS = ['joie', 'peur', 'colere', 'tristesse', 'ennui', 'anxiete'] as const;

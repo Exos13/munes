@@ -34,13 +34,15 @@ export type Vue = {
   bulle: { signe: string; jusqua: number } | null;
   dernierT: number;
   sursaut: number;
+  raison: string;
+  peurAvant: number;
 };
 
 export const nouvelleVue = (c: Corps, t: number): Vue => ({
   x: c.pos.x, y: c.pos.y, face: 1, fond: 0.5, cycle: 0, allure: 0,
   antennes: [{ x: 0, y: 0, vx: 0, vy: 0 }, { x: 0, y: 0, vx: 0, vy: 0 }],
   clin: t + 1500, emo: { joie: 0, peur: 0, colere: 0, tristesse: 0, ennui: 0, anxiete: 0 },
-  frappe: -1e9, assise: 0, immobile: 0, manie: null, prochaineManie: t + 2500, bulle: null, dernierT: t, sursaut: -1e9,
+  frappe: -1e9, assise: 0, immobile: 0, manie: null, prochaineManie: t + 2500, bulle: null, dernierT: t, sursaut: -1e9, raison: '', peurAvant: 0,
 });
 
 const CREME: RVB = [246, 233, 200];
@@ -52,6 +54,8 @@ const OMBRE_CHAUDE: RVB = [205, 172, 124];
 const ton = (teinte: RVB, k: number): string => rvb(k < 1 ? melC(teinte, OMBRE_CHAUDE, Math.min(1, (1 - k) * 2.6)) : melC(teinte, [255, 253, 244], Math.min(1, (k - 1) * 4)));
 
 export type Scene = {
+  /** Position de la main dans le monde, si elle est là. */
+  main: Vec2 | null;
   t: number;
   lum: number;
   /** Position visée par son regard, dans le monde, si elle regarde quelque chose. */
@@ -80,8 +84,13 @@ export const dessinerMune = (c: Ctx, corps: Corps, d: Decision | undefined, v: V
   v.y = cible.y;
   const vitesse = fait / dt;
   v.allure += (Math.min(vitesse, 4) - v.allure) * Math.min(1, dt * 8);
-  const marche = borne(v.allure / 1.2);
-  v.cycle += fait * 5.2;
+  const marche = borne(v.allure / 1.0);
+  // Trois allures : flâner, marcher, courir. La foulée s'allonge quand elle court.
+  const course = borne((v.allure - 2.3) / 0.8);
+  const flane = marche * borne((1.5 - v.allure) / 0.6);
+  v.cycle += fait * 5.2 * (1 - 0.22 * course);
+  const eveil = d?.eveil ?? 0.5;
+  const confiance = d?.confiance ?? 1;
   v.face += (Math.cos(corps.orientation) - v.face) * Math.min(1, dt * 7);
   v.fond += (Math.sin(corps.orientation) - v.fond) * Math.min(1, dt * 7);
   if (marche > 0.15 || dort) { v.immobile = 0; v.manie = null; } else v.immobile += dt;
@@ -90,6 +99,22 @@ export const dessinerMune = (c: Ctx, corps: Corps, d: Decision | undefined, v: V
   const cibleEmo = d?.emotions;
   for (const k of Object.keys(v.emo) as (keyof Emotions)[]) v.emo[k] += ((cibleEmo?.[k] ?? 0) - v.emo[k]) * Math.min(1, dt * 3);
   const { joie, peur, colere, tristesse, ennui, anxiete } = v.emo;
+  // Sursaut : quand la peur bondit, ou quand le cerveau le dit.
+  const peurVraie = cibleEmo?.peur ?? 0;
+  if (raison === 'sursaute' && v.raison !== 'sursaute') v.sursaut = t;
+  if (peurVraie - v.peurAvant > 0.12) v.sursaut = t;
+  v.peurAvant = peurVraie;
+  v.raison = raison;
+  // Aux aguets : un bruit, la main qui arrive. Sur le départ : elle regarde où elle va avant d'y aller.
+  const auxAguets = raison === 'dresse les antennes' || raison === 'regarde la main' ? 1 : 0;
+  const surLeDepart = geste === 'attendre' && !!d?.vers && /^(va |explore|flâne|rentre|s’approche|rejoint|vient|s’éloigne)/.test(raison) ? 1 : 0;
+  const recule = raison === 's’écarte de la main' ? 1 : 0;
+  // La main près d'elle : selon sa confiance, elle se tasse ou se penche vers elle.
+  const mainPres = sc.main && !dort ? borne(1.4 - Math.hypot(sc.main.x - v.x, sc.main.y - v.y) / 3) : 0;
+  const crainte = mainPres * borne((0.5 - confiance) * 2.5);
+  const elanVersMain = mainPres * borne((confiance - 0.55) * 2.5);
+  const coteMain = sc.main ? Math.sign(sc.main.x - v.x) || 1 : 1;
+  const caressee = corps.caresse > 0 && confiance >= 0.3 ? 1 : 0;
   const froid = borne((corps.besoins.chaleur - 0.45) * 2.2);
   const lasse = corps.besoins.sommeil;
 
@@ -111,7 +136,7 @@ export const dessinerMune = (c: Ctx, corps: Corps, d: Decision | undefined, v: V
     const p = (t - v.manie.debut) / v.manie.duree;
     if (p >= 1) {
       v.manie = null;
-      v.prochaineManie = t + 1800 + h2(Math.floor(t), 3, 71) * (ennui > 0.5 ? 2500 : 5200);
+      v.prochaineManie = t + (1400 + h2(Math.floor(t), 3, 71) * (ennui > 0.5 ? 2500 : 4600)) * (1.45 - eveil);
     } else {
       const k = cloche(p);
       if (v.manie.genre === 0) etire = k;
@@ -140,11 +165,13 @@ export const dessinerMune = (c: Ctx, corps: Corps, d: Decision | undefined, v: V
   // ── Corps : respiration, rebond du pas, écrasement, inclinaison ──
   const souffle = Math.sin(t * (dort ? 0.0019 : 0.0031 + 0.002 * peur + 0.001 * joie)) * (dort ? 0.05 : 0.022 + 0.02 * ennui);
   const pas = Math.sin(v.cycle);
-  let bond = Math.abs(pas) * 0.085 * marche + saut * 0.22 + sursaut * 0.12;
+  let bond = Math.abs(pas) * (0.085 + 0.07 * course - 0.04 * flane) * marche + saut * 0.22 + sursaut * 0.16;
   if (joie > 0.55 && marche < 0.1 && !dort && v.assise < 0.3) bond += Math.abs(Math.sin(t * 0.0075)) * 0.07 * (joie - 0.55) * 2.2;
-  let sy = 1 + souffle + etire * 0.1 - (1 - Math.abs(pas)) * 0.05 * marche - v.assise * 0.14 - (soulage ? 0.16 : 0) - peur * 0.06 - tristesse * 0.04 - coup * 0.06 + (guette ? 0.05 : 0) + (appelle ? 0.07 : 0);
+  let sy = 1 + souffle + etire * 0.1 - (1 - Math.abs(pas)) * 0.05 * marche - v.assise * 0.14 - (soulage ? 0.16 : 0) - peur * 0.06 - tristesse * 0.04 - coup * 0.06 + (guette ? 0.05 : 0) + (appelle ? 0.07 : 0)
+    + auxAguets * 0.06 - surLeDepart * 0.05 - crainte * 0.07 + caressee * Math.sin(t * 0.012) * 0.03 - recule * 0.04;
   let sx = 1 - souffle * 0.7 - etire * 0.05 + (1 - Math.abs(pas)) * 0.04 * marche + v.assise * 0.1 + colere * 0.05 + coup * 0.05;
-  let penche = v.face * 0.09 * marche + Math.sin(t * 0.0012) * 0.025 * (1 - marche) + danse * 0.16 + v.face * (boit ? 0.42 : tend ? 0.2 : 0) + v.face * coup * 0.14 + tristesse * 0.05;
+  let penche = v.face * (0.09 + 0.13 * course) * marche + Math.sin(t * 0.0012) * 0.025 * (1 - marche) + danse * 0.16
+    + v.face * surLeDepart * 0.1 - coteMain * crainte * 0.14 + coteMain * elanVersMain * 0.08 + coteMain * caressee * 0.1 - coteMain * recule * 0.12 + v.face * (boit ? 0.42 : tend ? 0.2 : 0) + v.face * coup * 0.14 + tristesse * 0.05;
   let tremble = (Math.sin(t * 0.09) * 0.012 + Math.sin(t * 0.13) * 0.008) * Math.max(peur, frisson);
   let couche = 0;
   if (dort) { couche = 1; sy = 0.6 + souffle; sx = 1.22 - souffle * 0.5; penche = 0; bond = 0; tremble = 0; }
@@ -208,7 +235,7 @@ export const dessinerMune = (c: Ctx, corps: Corps, d: Decision | undefined, v: V
   for (const i of [0, 1]) {
     const cote = i === 0 ? -1 : 1;
     const m = mains[i]!;
-    const balance = Math.sin(v.cycle + (cote > 0 ? 0 : Math.PI)) * marche;
+    const balance = Math.sin(v.cycle + (cote > 0 ? 0 : Math.PI)) * marche * (1 + 0.9 * course);
     m[0] += balance * 0.07 * sensF;
     m[1] -= Math.abs(balance) * 0.05;
     if (etire > 0) { m[0] = mel(m[0], cote * 0.34, etire); m[1] = mel(m[1], cy - 0.86, etire); }
@@ -218,6 +245,7 @@ export const dessinerMune = (c: Ctx, corps: Corps, d: Decision | undefined, v: V
     if (sc.porte && !mange) { m[0] = cote * 0.2 + v.face * 0.2; m[1] = cy + 0.36; }
     if (anxiete > 0.4 && !sc.porte && marche < 0.1) { m[0] = mel(m[0], cote * 0.07, anxiete); m[1] = mel(m[1], cy + 0.16, anxiete); }
     if (froid > 0.4 && marche < 0.1 && !sc.porte) { m[0] = mel(m[0], -cote * 0.12, froid); m[1] = mel(m[1], cy + 0.05, froid); }
+    if (crainte > 0.3 && !sc.porte && marche < 0.3) { m[0] = mel(m[0], cote * 0.12, crainte); m[1] = mel(m[1], cy + 0.08, crainte); }
     if (dort) { m[0] = cote * 0.25 + 0.1; m[1] = cy + 0.25; }
   }
   const active = mains[devant]!;
@@ -309,6 +337,8 @@ export const dessinerMune = (c: Ctx, corps: Corps, d: Decision | undefined, v: V
     } else {
       rx = (h2(Math.floor(t / 1300), 5, 72) - 0.5) * 0.04 + balaie * 0.035;
       ry = (h2(Math.floor(t / 1700), 6, 72) - 0.5) * 0.02;
+      // Par moments, quand elle a confiance, elle lève les yeux vers toi.
+      if (confiance > 0.5 && h2(Math.floor(t / 4200), 8, 72) < 0.3) { rx = 0; ry = 0.012; }
     }
     if (anxiete > 0.4) rx += Math.sin(t * 0.011) * 0.025 * anxiete;
     if (soulage) rx = -v.face * 0.035;
@@ -317,8 +347,8 @@ export const dessinerMune = (c: Ctx, corps: Corps, d: Decision | undefined, v: V
     const clin = v.clin - t < 130 ? 1 : 0;
     let ouvert = 1 - 0.42 * Math.max(ennui, tristesse * 0.8, borne((lasse - 0.5) * 2)) - baille * 0.6;
     ouvert = Math.max(0.3, ouvert) * (1 - clin);
-    const ravie = joie > 0.72 || corps.caresse > 0;
-    const grand = 1 + 0.2 * peur + 0.12 * sursaut;
+    const ravie = joie > 0.78 || caressee > 0;
+    const grand = 1 + 0.2 * peur + 0.14 * sursaut + 0.07 * auxAguets + 0.06 * crainte;
     for (const cote of [-1, 1]) {
       const ex = fx + cote * 0.165;
       const ey = fy;
@@ -416,13 +446,13 @@ export const dessinerMune = (c: Ctx, corps: Corps, d: Decision | undefined, v: V
     const cote = i === 0 ? -1 : 1;
     const base: [number, number] = [cote * 0.15 + fx * 0.3, cy - 0.53];
     // Position de repos selon l'humeur : dressées (joie, curiosité), couchées (peur), tombantes (tristesse, ennui).
-    const dresse = 0.2 * joie + (appelle || guette ? 0.25 : 0) + sursaut * 0.3 + etire * 0.1 - 0.4 * tristesse - 0.3 * ennui - 0.45 * peur - (dort ? 0.9 : 0) - lasse * 0.12;
+    const dresse = 0.2 * joie + (appelle || guette ? 0.25 : 0) + sursaut * 0.3 + etire * 0.1 + auxAguets * 0.45 + surLeDepart * 0.15 - crainte * 0.4 + (eveil - 0.5) * 0.3 - 0.4 * tristesse - 0.3 * ennui - 0.45 * peur - (dort ? 0.9 : 0) - lasse * 0.12;
     let rxA = cote * (0.2 + 0.12 * (1 - dresse) + colere * 0.06) + v.face * 0.03;
     let ryA = -0.44 * (1 + dresse * 0.55);
     if (peur > 0.4) { rxA -= v.face * 0.16 * peur; ryA += 0.14 * peur; }
     if (colere > 0.4) rxA += v.face * 0.1 * colere;
     if (sc.regard && !dort) rxA += borne(sc.regard.x - v.x, -1, 1) * 0.05;
-    rxA += Math.sin(t * 0.0021 + i * 1.9) * 0.02 + danse * 0.05 + balaie * 0.04;
+    rxA += Math.sin(t * 0.0021 + i * 1.9) * (0.012 + 0.02 * eveil) + danse * 0.05 + balaie * 0.04 - coteMain * crainte * 0.12 + coteMain * caressee * 0.05;
     ryA += Math.sin(t * 0.0027 + i) * 0.012 + (joie > 0.5 ? Math.sin(t * 0.012 + i * 3) * 0.02 * joie : 0);
     const r = v.antennes[i]!;
     // Le ressort tire la boule vers sa position de repos ; le mouvement du corps la laisse en arrière.
@@ -619,12 +649,19 @@ export const dessinerObjet = (c: Ctx, o: Objet, x: number, yMonde: number, t: nu
   }
 };
 
-/** La main du joueur : grande, douce, au-dessus de la scène. Elle se referme quand elle tient. */
-export const dessinerMain = (c: Ctx, pos: Vec2, tient: boolean, t: number, caresse: boolean): void => {
-  const z = tient ? 0.75 : 1.05 + Math.sin(t * 0.003) * 0.04;
-  const x = pos.x + (caresse ? Math.sin(t * 0.012) * 0.18 : 0);
-  const y = pos.y * APLAT - z;
-  ombre(c, pos.x, pos.y, 0.85, 0.2);
+/** La main du joueur : grande, douce, au-dessus de la scène. Elle se referme quand elle tient, et se pose sur elle pour la caresser. */
+export const dessinerMain = (c: Ctx, pos: Vec2, tient: boolean, t: number, sur: { x: number; y: number; taille: number } | null): void => {
+  let z = tient ? 0.75 : 1.05 + Math.sin(t * 0.003) * 0.04;
+  let x = pos.x;
+  let yMonde = pos.y;
+  if (sur) {
+    // Posée sur sa tête, elle va et vient.
+    x = sur.x + 0.5 + Math.sin(t * 0.008) * 0.2 * sur.taille;
+    yMonde = sur.y + 0.02;
+    z = 1.42 * sur.taille + Math.abs(Math.sin(t * 0.008)) * 0.05;
+  }
+  const y = yMonde * APLAT - z;
+  if (!sur) ombre(c, pos.x, pos.y, 0.85, 0.2);
   c.save();
   c.translate(x, y);
   c.rotate(-0.25);

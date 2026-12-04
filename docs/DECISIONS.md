@@ -131,3 +131,18 @@ décision plus ancienne, la plus récente prime.
 
 Toujours ouvert : montant du plafond quotidien d'interface de langage (proposition 0,10 €).
 
+## 4 décembre 2026, soir — J1b
+
+- **L'ordre de J1 change** après l'essai de Flo : présence et relation d'abord (attention, éveil,
+  allures, confiance envers la main), plan sur plusieurs gestes et réseau liquide ensuite.
+- **Apprivoiser est le premier intérêt de jeu.** La confiance part du génome, monte par le calme, la
+  nourriture donnée et la caresse acceptée, chute par la brusquerie.
+- **La confiance est un nombre tenu par le cerveau**, pas un souvenir de la mémoire d'effets : choix
+  de lisibilité, noté comme écart.
+- **La main donne** : un objet qu'elle tient peut être pris ou mangé par la Müne.
+- **La main montre** : ce qu'elle touche ou fait sonner devient intéressant un moment. Ce n'est pas
+  encore l'imitation, prévue plus tard.
+- **L'étiquette de ce qu'elle fait quitte l'écran de jeu** et va dans le panneau : la lire faisait
+  voir un programme. L'écran garde son humeur et sa relation au joueur.
+- **Glisser sur le sol promène la vue** ; la main reste posée où le doigt a touché.
+

@@ -98,3 +98,29 @@ export const jouerBabil = (hauteur: number, volume: number, graine: number): voi
     vib.stop(t + 0.17);
   }
 };
+
+/** Un ronronnement bref : elle aime la caresse. */
+export const jouerRonron = (volume: number): void => {
+  if (!ctx || !sortie || !actif || volume < 0.03) return;
+  const t = ctx.currentTime;
+  const o = ctx.createOscillator();
+  o.type = 'triangle';
+  o.frequency.setValueAtTime(96, t);
+  o.frequency.linearRampToValueAtTime(112, t + 0.4);
+  const trem = ctx.createOscillator();
+  trem.frequency.value = 24;
+  const tg = ctx.createGain();
+  tg.gain.value = 0.5;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.5 * volume, t + 0.08);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
+  const am = ctx.createGain();
+  am.gain.value = 0.6;
+  trem.connect(tg).connect(am.gain);
+  o.connect(am).connect(g).connect(sortie);
+  o.start(t);
+  trem.start(t);
+  o.stop(t + 0.5);
+  trem.stop(t + 0.5);
+};

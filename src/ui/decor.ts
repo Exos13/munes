@@ -198,40 +198,51 @@ const facettes = (c: Ctx, d: Decor, i0: number, i1: number, j0: number, j1: numb
   }
 };
 
-/** De loin, le sol entier est peint une fois dans une image, puis recopié : des milliers de facettes par image coûteraient trop. */
-let cache: { decor: Decor; echelle: number; petits: boolean; toile: HTMLCanvasElement } | null = null;
+/**
+ * Le sol est peint dans une image qui déborde de l'écran, puis recopié à chaque image : repeindre
+ * des centaines de facettes soixante fois par seconde coûterait trop. L'image n'est refaite que
+ * lorsque la vue sort de ses bords ou que le zoom a nettement changé.
+ */
+type CacheSol = { decor: Decor; echelle: number; petits: boolean; x0: number; y0: number; x1: number; y1: number; toile: HTMLCanvasElement };
+let cache: CacheSol | null = null;
 const PETITS = new Set(['touffe', 'fleur', 'caillou', 'champignon', 'trefle', 'roseau']);
 
 /** Vrai si les petits éléments sont peints avec le sol : il ne faut alors pas les redessiner. */
 export const petitsDansLeSol = (cam: Camera): boolean => cam.e < 26;
 
-const solEnCache = (d: Decor, echelle: number, petits: boolean): HTMLCanvasElement => {
-  if (cache && cache.decor === d && cache.petits === petits && Math.abs(echelle / cache.echelle - 1) < 0.12) return cache.toile;
+const solEnCache = (d: Decor, cam: Camera, pixels: number, stable: boolean): CacheSol => {
+  const demiL = cam.l / 2 / cam.e;
+  const demiH = cam.h / 2 / cam.e / APLAT;
+  const petits = petitsDansLeSol(cam);
+  // Très net n'est pas utile pour de grands aplats : au-delà de 90 points par case, on peint un peu moins fin.
+  const voulue = Math.min(cam.e * pixels, 80 + (cam.e * pixels - 80) * 0.35);
+  if (cache && cache.decor === d && cache.petits === petits
+    && Math.max(d.x0, cam.x - demiL) >= cache.x0 && Math.min(d.x0 + d.nx, cam.x + demiL) <= cache.x1
+    && Math.max(d.y0, cam.y - demiH) >= cache.y0 && Math.min(d.y0 + d.ny, cam.y + demiH) <= cache.y1
+    && Math.abs(voulue / cache.echelle - 1) < (stable ? 0.04 : 0.3)) return cache;
+  const mx = Math.max(4, demiL * 0.5);
+  const my = Math.max(4.5, demiH * 0.3);
+  const x0 = Math.max(d.x0, Math.floor(cam.x - demiL - mx));
+  const y0 = Math.max(d.y0, Math.floor(cam.y - demiH - my));
+  const x1 = Math.min(d.x0 + d.nx, Math.ceil(cam.x + demiL + mx));
+  const y1 = Math.min(d.y0 + d.ny, Math.ceil(cam.y + demiH + my));
   const toile = cache?.toile ?? document.createElement('canvas');
-  toile.width = Math.ceil(d.nx * echelle);
-  toile.height = Math.ceil(d.ny * APLAT * echelle);
+  toile.width = Math.ceil((x1 - x0) * voulue);
+  toile.height = Math.ceil((y1 - y0) * APLAT * voulue);
   const c = toile.getContext('2d')!;
-  c.setTransform(echelle, 0, 0, echelle, -d.x0 * echelle, -d.y0 * APLAT * echelle);
-  facettes(c, d, 0, d.nx - 1, 0, d.ny - 1, 1.2 / echelle);
+  c.setTransform(voulue, 0, 0, voulue, -x0 * voulue, -y0 * APLAT * voulue);
+  facettes(c, d, Math.max(0, x0 - d.x0 - 1), Math.min(d.nx - 1, x1 - d.x0), Math.max(0, y0 - d.y0 - 1), Math.min(d.ny - 1, y1 - d.y0), 1.2 / voulue);
   if (petits) for (const e of d.elements) if (PETITS.has(e.genre)) dessinerElement(c, e, 0);
-  cache = { decor: d, echelle, petits, toile };
-  return toile;
+  cache = { decor: d, echelle: voulue, petits, x0, y0, x1, y1, toile };
+  return cache;
 };
 
 /** Le sol et l'eau : la couche du fond. Le contexte est en unités du monde ; « pixels » est le rapport d'écran. */
-export const dessinerSol = (c: Ctx, d: Decor, cam: Camera, t: number, lum: number, pixels = 1): void => {
+export const dessinerSol = (c: Ctx, d: Decor, cam: Camera, t: number, lum: number, pixels = 1, stable = true): void => {
   const demiL = cam.l / 2 / cam.e + 1.5;
   const demiH = cam.h / 2 / cam.e / APLAT + 1.5;
-  if (cam.e * pixels <= 66) {
-    const toile = solEnCache(d, cam.e * pixels, petitsDansLeSol(cam));
-    c.drawImage(toile, d.x0, d.y0 * APLAT, d.nx, d.ny * APLAT);
-  } else {
-    const i0 = Math.max(0, Math.floor(cam.x - demiL - d.x0));
-    const i1 = Math.min(d.nx - 1, Math.ceil(cam.x + demiL - d.x0));
-    const j0 = Math.max(0, Math.floor(cam.y - demiH - d.y0));
-    const j1 = Math.min(d.ny - 1, Math.ceil(cam.y + demiH - d.y0));
-    facettes(c, d, i0, i1, j0, j1, 1.2 / cam.e);
-  }
+  const k = solEnCache(d, cam, pixels, stable);
+  c.drawImage(k.toile, k.x0, k.y0 * APLAT, k.x1 - k.x0, (k.y1 - k.y0) * APLAT);
   // L'eau : une rive claire, puis des facettes qui miroitent.
   for (const e of d.eaux) {
     const l = e.lieu;
@@ -269,25 +280,29 @@ export const dessinerSol = (c: Ctx, d: Decor, cam: Camera, t: number, lum: numbe
   }
 };
 
-/** Taches de lumière qui glissent lentement : le soleil à travers les feuilles. */
+/** Taches de lumière qui glissent lentement : le soleil à travers les feuilles. Une seule image, recopiée. */
+let tache: HTMLCanvasElement | null = null;
 export const dessinerTaches = (c: Ctx, cam: Camera, t: number, lum: number): void => {
   if (lum < 0.15) return;
-  c.save();
-  c.globalCompositeOperation = 'soft-light';
+  if (!tache) {
+    tache = document.createElement('canvas');
+    tache.width = tache.height = 96;
+    const k = tache.getContext('2d')!;
+    const g = k.createRadialGradient(48, 48, 0, 48, 48, 48);
+    g.addColorStop(0, 'rgba(255,248,190,0.55)');
+    g.addColorStop(1, 'rgba(255,248,190,0)');
+    k.fillStyle = g;
+    k.fillRect(0, 0, 96, 96);
+  }
+  c.globalAlpha = 0.34 * lum;
   for (let i = 0; i < 16; i++) {
     const x = h2(i, 1, 40) * 44 - 2 + Math.sin(t * 0.00007 + i) * 1.2;
     const y = h2(i, 2, 40) * 32 - 2 + Math.cos(t * 0.00006 + i * 1.7) * 0.8;
     const r = 1.8 + h2(i, 3, 40) * 2.6;
     if (Math.abs(x - cam.x) > cam.l / 2 / cam.e + r || Math.abs(y - cam.y) > cam.h / 2 / cam.e / APLAT + r) continue;
-    const g = c.createRadialGradient(x, y * APLAT, 0, x, y * APLAT, r);
-    g.addColorStop(0, `rgba(255,246,190,${0.42 * lum})`);
-    g.addColorStop(1, 'rgba(255,246,190,0)');
-    c.fillStyle = g;
-    c.beginPath();
-    c.ellipse(x, y * APLAT, r, r * APLAT, 0, 0, 6.3);
-    c.fill();
+    c.drawImage(tache, x - r, (y - r) * APLAT, r * 2, r * 2 * APLAT);
   }
-  c.restore();
+  c.globalAlpha = 1;
 };
 
 export const ombre = (c: Ctx, x: number, y: number, rx: number, force = 0.28): void => {
@@ -561,10 +576,4 @@ export const voileDuJour = (c: Ctx, l: number, h: number, lum: number, heure: nu
     c.fillRect(0, 0, l, h);
     c.restore();
   }
-  // Vignette douce : le regard reste au centre.
-  const g = c.createRadialGradient(l / 2, h / 2, Math.min(l, h) * 0.45, l / 2, h / 2, Math.max(l, h) * 0.78);
-  g.addColorStop(0, 'rgba(10,22,16,0)');
-  g.addColorStop(1, `rgba(10,22,16,${0.32 + 0.2 * nuit})`);
-  c.fillStyle = g;
-  c.fillRect(0, 0, l, h);
 };

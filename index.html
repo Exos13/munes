@@ -7,21 +7,21 @@
   <title>MÜNES — J1</title>
   <link rel="icon" href="data:,">
   <style>
-    :root { --encre: #f6efdc; --fond: rgba(18, 32, 24, .72); --trait: rgba(246, 239, 220, .16); --feu: #f08a3c; --haut: env(safe-area-inset-top, 0px); --bas: env(safe-area-inset-bottom, 0px); --gauche: env(safe-area-inset-left, 0px); --droite: env(safe-area-inset-right, 0px); }
+    :root { --encre: #f6efdc; --fond: rgba(18, 32, 24, .84); --trait: rgba(246, 239, 220, .16); --feu: #f08a3c; --haut: env(safe-area-inset-top, 0px); --bas: env(safe-area-inset-bottom, 0px); --gauche: env(safe-area-inset-left, 0px); --droite: env(safe-area-inset-right, 0px); }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     html, body { margin: 0; height: 100%; overflow: hidden; background: #16261b; color: var(--encre); font: 14px/1.4 ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif; overscroll-behavior: none; user-select: none; -webkit-user-select: none; }
     canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; display: block; touch-action: none; cursor: none; }
     .couche { position: fixed; pointer-events: none; z-index: 2; }
     .couche > * { pointer-events: auto; }
-    .verre { background: var(--fond); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 1px solid var(--trait); border-radius: 16px; box-shadow: 0 6px 24px rgba(0, 0, 0, .25); }
+    .verre { background: var(--fond); border: 1px solid var(--trait); border-radius: 16px; box-shadow: 0 4px 14px rgba(0, 0, 0, .22); }
+    #vignette { position: fixed; inset: 0; z-index: 1; pointer-events: none; background: radial-gradient(ellipse at center, rgba(10, 22, 16, 0) 52%, rgba(10, 22, 16, .38) 100%); }
 
     #fiche { top: calc(10px + var(--haut)); left: calc(10px + var(--gauche)); max-width: min(64vw, 330px); }
     #carte { padding: 9px 13px 10px; }
     #nom { font-weight: 800; font-size: 16px; letter-spacing: .01em; display: flex; align-items: baseline; gap: 7px; flex-wrap: wrap; }
     #nom small { font-weight: 600; opacity: .7; font-size: 12px; }
-    #fait { margin-top: 2px; font-size: 14px; }
-    #fait b { font-weight: 700; }
-    #fait span { opacity: .68; }
+    #fait { margin-top: 1px; font-size: 13px; opacity: .78; }
+    #fait:empty { display: none; }
     #humeurs { display: flex; gap: 5px; margin-top: 6px; flex-wrap: wrap; }
     .humeur { font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: rgba(246, 239, 220, .12); }
     .humeur i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; vertical-align: 1px; }
@@ -86,12 +86,13 @@
       #fiche { max-width: 58vw; }
       .rond { width: 40px; height: 40px; }
     }
-    body.aveugle #fil, body.aveugle #humeurs, body.aveugle #jauges, body.aveugle #carnet, body.aveugle #bilan, body.aveugle #technique { display: none; }
+    body.aveugle #fil, body.aveugle #humeurs, body.aveugle #moment, body.aveugle #jauges, body.aveugle #carnet, body.aveugle #bilan, body.aveugle #technique { display: none; }
     @media (prefers-reduced-motion: reduce) { .ligne { animation: none; } #panneau { transition: none; } }
   </style>
 </head>
 <body>
   <canvas id="scene" aria-label="La clairière"></canvas>
+  <div id="vignette"></div>
 
   <div id="fiche" class="couche"><div id="carte" class="verre">
     <div id="nom">Müne <small id="astre"></small></div>
@@ -102,6 +103,7 @@
   <div id="outils" class="couche">
     <div id="heure" class="verre">—</div>
     <div class="rang">
+ <button id="suivre" class="rond verre actif" title="Revenir à elle" aria-label="Revenir à elle" style="display:none"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 3v3.5M12 17.5V21M3 12h3.5M17.5 12H21"/></svg></button>
       <button id="zoom" class="rond verre" title="Changer de vue" aria-label="Changer de vue"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M20 20l-4.8-4.8M8 10.5h5M10.5 8v5"/></svg></button>
       <button id="vitesse" class="rond verre" title="Vitesse du temps" aria-label="Vitesse du temps">×1</button>
     </div>
@@ -116,6 +118,7 @@
   <div id="voile"></div>
   <aside id="panneau" aria-label="Carnet et réglages">
     <div class="entete"><strong id="titre">Müne</strong><button id="fermer" class="rond verre" aria-label="Fermer"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <p id="moment" class="note"></p>
     <h2>Son âme</h2>
     <div id="ame"></div>
     <h2>Ce qu'elle ressent</h2>
@@ -134,7 +137,7 @@
       <button class="bouton" id="aveugle" style="grid-column: 1 / -1">Essai à l’aveugle : quel cerveau ?</button>
     </div>
     <p class="note" id="message"></p>
-    <p class="note">La main : bouge-la pour l'approcher. Appuie sur un objet et glisse pour le déplacer. Un tapotement bref le fait sonner. Appuie sur elle pour la caresser. Deux doigts ou la molette pour zoomer.</p>
+    <p class="note">Ta main est là où tu poses le doigt ou la souris. Un geste brusque près d'elle l'effraie ; une main calme la rassure. Appuie sur un objet et glisse pour le déplacer ou le lui tendre ; un tapotement bref le fait sonner. Appuie sur elle pour la caresser. Glisse sur le sol pour te promener dans la clairière ; deux doigts ou la molette pour zoomer.</p>
     <p class="note" id="technique"></p>
   </aside>
 

@@ -215,7 +215,8 @@ export class Monde {
     const porte = c.porte ? this.objets.get(c.porte) : undefined;
     const acteurs: Perception['acteurs'] = [];
     for (const m of this.munes) if (m.id !== c.id && voit(m.pos)) acteurs.push({ id: m.id, genre: 'mune', pos: { ...m.pos } });
-    if (this.main && voit(this.main)) acteurs.push({ id: 'joueur', genre: 'main', pos: { ...this.main } });
+    // La main est grande : à moins de trois cases, elle la sent même sans la regarder.
+    if (this.main && (voit(this.main) || distance(this.main, c.pos) < 3)) acteurs.push({ id: 'joueur', genre: 'main', pos: { ...this.main } });
     const sons: Son[] = [];
     for (const s of this.sons) {
       if (distance(s.pos, c.pos) > OUIE_PORTEE) continue;
@@ -247,7 +248,8 @@ export class Monde {
     const o = this.objets.get(id);
     if (!o) return undefined;
     if (o.porteur === c.id) return o;
-    return o.porteur === null && distance(o.pos, c.pos) <= c.portee ? o : undefined;
+    // Ce que la main du joueur tient se touche, se prend et se mange aussi : c'est ainsi qu'on lui donne.
+    return (o.porteur === null || o.porteur === 'joueur') && distance(o.pos, c.pos) <= c.portee ? o : undefined;
   }
 
   /** Applique le geste décidé selon les lois du monde, et rend ce qui est réellement arrivé. */
@@ -272,7 +274,7 @@ export class Monde {
         const dist = Math.hypot(dx, dy);
         if (dist < 1e-6) { reussi = true; break; }
         const charge = c.porte ? this.poids(this.objets.get(c.porte)!) : 0;
-        const allure = (c.vitesse * PAS_MS / 1000) * (1 - 0.5 * borner(charge / c.force)) * (this.lieuA(c.pos, 'eauProfonde') ? 0.3 : 1);
+        const allure = (c.vitesse * PAS_MS / 1000) * borner(d.allure ?? 1, 0.2, 1.6) * (1 - 0.5 * borner(charge / c.force)) * (this.lieuA(c.pos, 'eauProfonde') ? 0.3 : 1);
         const pasFait = Math.min(allure, dist);
         c.orientation = Math.atan2(dy, dx);
         // La lisière borne la clairière.
@@ -291,7 +293,7 @@ export class Monde {
       }
       case 'prendre': {
         const o = this.aPortee(c, d.cible);
-        if (o && !c.porte && o.porteur === null && this.poids(o) <= c.force) {
+        if (o && !c.porte && o.porteur !== c.id && this.poids(o) <= c.force) {
           o.porteur = c.id;
           c.porte = o.id;
           reussi = true;

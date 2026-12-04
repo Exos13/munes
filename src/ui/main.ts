@@ -9,7 +9,7 @@ import {
   APLAT, batirDecor, dessinerBuisson, dessinerElement, dessinerNid, dessinerSol, dessinerSource, dessinerTaches,
   h2, petitsDansLeSol, versMonde, voileDuJour, type Camera, type Decor,
 } from './decor';
-import { jouerBabil, jouerCoup, reglerLeSon, reveillerLeSon, sonActif } from './son';
+import { jouerBabil, jouerCoup, jouerRonron, reglerLeSon, reveillerLeSon, sonActif } from './son';
 
 /**
  * Page jouable. L'horloge réelle, le pointeur, le son et le stockage vivent ici, jamais dans sim/
@@ -80,6 +80,14 @@ let mainPos: Vec2 | null = null;
 let mainEnvoyee: Vec2 | null = null;
 let tenu: { id: string; origine: Vec2; depuis: number; depart: Vec2 } | null = null;
 let caresse: string | null = null;
+/** La caméra suit la Müne, ou reste où le joueur l'a fait glisser. */
+let suivre = true;
+const libre = { x: 20, y: 14 };
+let glisse: { sx: number; sy: number; cx: number; cy: number; bouge: boolean } | null = null;
+type Coeur = { x: number; y: number; ne: number; d: number };
+let coeurs: Coeur[] = [];
+let dernierCoeur = 0;
+let derniereLigne = 0;
 
 const installer = (s: Simulation): void => {
   sim = s;
@@ -90,7 +98,7 @@ const installer = (s: Simulation): void => {
   carnet = [];
   for (const e of sim.journal.exporter()) if (e.genre === 'cerveau') carnet.push({ t: e.t, heure: (sim.monde.heure0 + e.t / 3600000) % 24, texte: String(e.detail.note) });
   $('fil').innerHTML = '';
-  if (!aideVue) afficherNote('Ta main : approche-la, prends un objet, tapote-le pour le faire sonner, caresse-la.');
+  if (!aideVue) afficherNote('Elle ne te connaît pas encore. Approche ta main sans geste brusque, tends-lui un fruit, fais sonner une coque : elle viendra voir.');
   aideVue = true;
   const m = sim.monde.munes[0];
   if (m) { cam.x = m.pos.x; cam.y = m.pos.y; }
@@ -103,6 +111,9 @@ const installer = (s: Simulation): void => {
 const signeDe = (note: string): string =>
   note.includes('ça lui plaît') || note.startsWith('n’a plus peur') || note.startsWith('ne craint plus') ? '♥'
     : note.includes('n’y arrive pas') || note.startsWith('se ravise') ? '?' : '!';
+
+/** Ce qui mérite d'être dit au joueur : les vraies découvertes et ce qui touche à la relation. */
+const digne = (texte: string): boolean => !texte.startsWith('se ravise') && !texte.startsWith('comprend');
 
 const afficherNote = (texte: string): void => {
   const fil = $('fil');
@@ -137,9 +148,10 @@ const unPas = (maintenant: number): void => {
     if (d.notes) {
       for (const texte of d.notes) {
         carnet.push({ t: m.t, heure: m.heure(), texte });
-        if (silencieux || aveugle) continue;
+        if (silencieux || aveugle || !digne(texte)) continue;
         if (v) v.bulle = { signe: signeDe(texte), jusqua: maintenant + 2400 };
-        afficherNote(texte);
+        // Pas de rafale : une ligne toutes les trois secondes au plus, sauf pour ce qui touche à la main.
+        if (maintenant - derniereLigne > 3000 || texte.includes('main')) { derniereLigne = maintenant; afficherNote(texte); }
       }
     }
   }
@@ -180,11 +192,14 @@ const dessiner = (maintenant: number, alpha: number): void => {
   const demiH = cam.h / 2 / cam.e / APLAT;
   let vx = 20;
   let vy = 14;
-  if (mune) { const p = affiche.get(mune.id)!; vx = p.x; vy = p.y - 0.75 / APLAT; }
+  if (mune && suivre) { const p = affiche.get(mune.id)!; vx = p.x; vy = p.y - 0.75 / APLAT; libre.x = vx; libre.y = vy; } else { vx = libre.x; vy = libre.y; }
   vx = demiL * 2 >= 47 ? 20 : borne(vx, -3.5 + demiL, 43.5 - demiL);
   vy = demiH * 2 >= 35 ? 13.2 : borne(vy, -4.5 + demiH, 30.5 - demiH);
-  cam.x += (vx - cam.x) * 0.09;
-  cam.y += (vy - cam.y) * 0.09;
+  libre.x = suivre ? libre.x : vx;
+  libre.y = suivre ? libre.y : vy;
+  const raideur = glisse?.bouge ? 1 : 0.09;
+  cam.x += (vx - cam.x) * raideur;
+  cam.y += (vy - cam.y) * raideur;
 
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = '#16261b';
@@ -192,7 +207,7 @@ const dessiner = (maintenant: number, alpha: number): void => {
   const k = dpr * cam.e;
   ctx.setTransform(k, 0, 0, k, dpr * (cam.l / 2 - cam.x * cam.e), dpr * (cam.h / 2 - cam.y * APLAT * cam.e));
 
-  dessinerSol(ctx, decor, cam, maintenant, lum, dpr);
+  dessinerSol(ctx, decor, cam, maintenant, lum, dpr, Math.abs(zoomCible / cam.e - 1) < 0.01);
   dessinerTaches(ctx, cam, maintenant, lum);
   for (const l of m.lieux) if (l.genre === 'nid') dessinerNid(ctx, l, false);
 
@@ -233,7 +248,7 @@ const dessiner = (maintenant: number, alpha: number): void => {
       if (l.genre === 'eauProfonde') dansLEau = 1;
       else if (l.genre === 'bassin' || l.genre === 'source') dansLEau = Math.max(dansLEau, 0.45);
     }
-    const scene: Scene = { t: maintenant, lum, regard, porte: c.porte ? m.objets.get(c.porte) ?? null : null, dansLEau, secousses, lueurs };
+    const scene: Scene = { main: m.main, t: maintenant, lum, regard, porte: c.porte ? m.objets.get(c.porte) ?? null : null, dansLEau, secousses, lueurs };
     const vue = v;
     pieces.push({ y: p.y, dessiner: () => dessinerMune(ctx, c, d, vue, p, scene) });
   }
@@ -242,7 +257,29 @@ const dessiner = (maintenant: number, alpha: number): void => {
 
   ondes = ondes.filter((o) => maintenant - o.ne < 700);
   for (const o of ondes) dessinerOnde(ctx, o.pos, maintenant - o.ne, o.hauteur, o.voix);
-  if (m.main) dessinerMain(ctx, m.main, [...m.objets.values()].some((o) => o.porteur === 'joueur'), maintenant, caresse !== null);
+  // Caresse : la main se pose sur elle ; si elle l'accepte, des cœurs montent et elle ronronne.
+  const caressee = caresse ? m.munes.find((c) => c.id === caresse) : undefined;
+  const pc = caressee ? affiche.get(caressee.id) : undefined;
+  if (caressee && pc && (sim.dernieresDecisions.get(caressee.id)?.confiance ?? 1) >= 0.3 && maintenant - dernierCoeur > 380) {
+    dernierCoeur = maintenant;
+    coeurs.push({ x: pc.x + (h2(Math.floor(maintenant), 1, 95) - 0.5) * 0.8, y: pc.y, ne: maintenant, d: h2(Math.floor(maintenant), 2, 95) - 0.5 });
+    if (vitesse <= 8) jouerRonron(0.8);
+  }
+  coeurs = coeurs.filter((k) => maintenant - k.ne < 1300);
+  ctx.font = '800 0.34px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  for (const k of coeurs) {
+    const q = (maintenant - k.ne) / 1300;
+    ctx.globalAlpha = Math.sin(Math.PI * q);
+    ctx.fillStyle = '#ff6b6b';
+    ctx.fillText('♥', k.x + k.d * q * 0.8 + Math.sin(q * 8 + k.d * 6) * 0.08, k.y * APLAT - 1.7 - q * 1.3);
+  }
+  ctx.globalAlpha = 1;
+  ctx.textAlign = 'start';
+  if (m.main) {
+    dessinerMain(ctx, m.main, [...m.objets.values()].some((o) => o.porteur === 'joueur'), maintenant,
+      caressee && pc ? { x: pc.x, y: pc.y, taille: TAILLE[caressee.stade] ?? 1.25 } : null);
+  }
 
   // Par-dessus : l'heure du jour, puis ce qui luit dans la nuit.
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -300,18 +337,19 @@ const fiche = (): void => {
   const ame = sim.ames.get(m.id);
   const lecture = ame !== undefined && genreCerveau === 'vivant' ? lectureAstrale(tirerGenome(ame)) : null;
   $('astre').textContent = aveugle ? 'cerveau caché' : lecture ? `née sous ${lecture.constellation}` : 'cerveau témoin';
-  $('fait').innerHTML = '';
-  const b = document.createElement('b');
-  b.textContent = maj(d?.raison ?? '…');
-  $('fait').append(b);
-  if (d?.pourquoi && d.pourquoi !== 'sans raison forte' && !aveugle) { const s = document.createElement('span'); s.textContent = ` — ${d.pourquoi}`; $('fait').append(s); }
+  const conf = d?.confiance;
+  const lien = conf === undefined || aveugle ? '' : conf < 0.35 ? 'Elle se méfie de toi' : conf < 0.6 ? 'Elle te tolère' : conf < 0.85 ? 'Elle te fait confiance' : 'Apprivoisée';
+  if ($('fait').textContent !== lien) $('fait').textContent = lien;
   const em = d?.emotions;
   const fortes = em ? EMOTIONS.filter((k) => em[k] > 0.25).sort((a, c) => em[c] - em[a]).slice(0, 2) : [];
-  $('humeurs').innerHTML = fortes.length
+  const humeurs = fortes.length
     ? fortes.map((k) => `<span class="humeur"><i style="background:${HUMEURS[k][1]}"></i>${HUMEURS[k][0]}</span>`).join('')
     : `<span class="humeur"><i style="background:#8fcf7a"></i>${m.endormie ? 'Endormie' : 'Paisible'}</span>`;
+  if ($('humeurs').innerHTML !== humeurs) $('humeurs').innerHTML = humeurs;
   const h = sim.monde.heure();
-  $('heure').textContent = `${sim.monde.lumiere() > 0.5 ? '☀' : '☾'} ${hhmm(h)}`;
+  const heure = `${sim.monde.lumiere() > 0.5 ? '☀' : '☾'} ${hhmm(h)}`;
+  if ($('heure').textContent !== heure) $('heure').textContent = heure;
+  $('suivre').style.display = suivre ? 'none' : '';
   if (!panneauOuvert) return;
 
   $('titre').textContent = aveugle ? 'Müne' : lecture ? `Müne, née sous ${lecture.constellation}` : 'Müne';
@@ -323,6 +361,10 @@ const fiche = (): void => {
   let jauges = BESOINS.map((k) => `<div class="jauge"><span>${maj(MOTS[k])}</span><div><i style="width:${Math.round(m.besoins[k] * 100)}%"></i></div><em>${Math.round(m.besoins[k] * 100)}</em></div>`).join('');
   if (em) jauges += '<p class="note" style="margin-top:10px">Émotions</p>' + EMOTIONS.map((k) => `<div class="jauge"><span>${HUMEURS[k][0]}</span><div><i style="width:${Math.round(em[k] * 100)}%;background:${HUMEURS[k][1]}"></i></div><em>${Math.round(em[k] * 100)}</em></div>`).join('');
   $('jauges').innerHTML = jauges;
+  // Ce qu'elle fait et pourquoi, en mots : c'est un outil de lecture, rangé ici pour ne pas la réduire à une étiquette.
+  const cause = (d?.pourquoi ?? '').replace(/ [0-9.]+$/, '');
+  const DIT: Record<string, string> = { faim: 'elle a faim', soif: 'elle a soif', fatigue: 'elle a sommeil', vessie: 'une envie pressante', ventre: 'une envie pressante', froid: 'elle a froid', peur: 'elle a peur', solitude: 'elle se sent seule', lassitude: 'elle est lasse', plaisir: 'par plaisir', 'curiosité': 'par curiosité', 'curiosité : jamais essayé': 'pour essayer' };
+  $('moment').textContent = aveugle ? '' : `En ce moment : ${d?.raison ?? '…'}${DIT[cause] ? `, ${DIT[cause]}` : ''}.`;
   const cerveau = sim.cerveau(m.id) as Partial<CerveauVivant> | undefined;
   const a = cerveau?.apercu?.();
   $('bilan').textContent = a ? `${a.souvenirs} souvenirs de gestes · ${a.peurs} endroit${a.peurs > 1 ? 's' : ''} qu’elle évite · ${carnet.length} découvertes notées.` : 'Rien à noter : ce cerveau n’apprend pas.';
@@ -346,6 +388,7 @@ $('vitesse').addEventListener('click', () => {
   $('vitesse').textContent = vitesse === 0 ? '❚❚' : `×${vitesse}`;
   $('vitesse').classList.toggle('actif', vitesse !== 1);
 });
+$('suivre').addEventListener('click', () => { suivre = true; });
 $('zoom').addEventListener('click', () => {
   niveau = niveau < 0 ? 0 : (niveau + 1) % 3;
   zoomCible = echelle(niveau);
@@ -486,6 +529,7 @@ toile.addEventListener('pointerdown', (e) => {
   if (pointeurs.size === 2) {
     // Deux doigts : on zoome, la main se retire.
     lacher(null, maintenant);
+    glisse = null;
     mainPos = null;
     const [a, b] = [...pointeurs.values()];
     pince = { ecart: Math.hypot(a!.x - b!.x, a!.y - b!.y), zoom: zoomCible };
@@ -496,7 +540,11 @@ toile.addEventListener('pointerdown', (e) => {
   // Elle, sous le doigt ? Son corps s'élève au-dessus du point où elle se tient.
   for (const c of sim.monde.munes) {
     const t = TAILLE[c.stade] ?? 1.25;
-    if (Math.abs(pos.x - c.pos.x) < 0.55 * t && pos.y < c.pos.y + 0.35 && pos.y > c.pos.y - (1.5 * t) / APLAT) { caresse = c.id; return; }
+    if (Math.abs(pos.x - c.pos.x) < 0.55 * t && pos.y < c.pos.y + 0.35 && pos.y > c.pos.y - (1.5 * t) / APLAT) {
+      caresse = c.id;
+      try { navigator.vibrate?.(12); } catch { /* sans vibreur */ }
+      return;
+    }
   }
   let proche: string | null = null;
   let dmin = 0.6;
@@ -510,7 +558,10 @@ toile.addEventListener('pointerdown', (e) => {
     sim.jouer({ pas: sim.monde.pas, genre: 'main', vers: pos });
     sim.jouer({ pas: sim.monde.pas, genre: 'saisir', objet: proche });
     mainEnvoyee = pos;
+    return;
   }
+  // Rien sous le doigt : glisser déplace la vue. La main reste posée là où elle a touché le sol.
+  glisse = { sx: e.clientX, sy: e.clientY, cx: cam.x, cy: cam.y, bouge: false };
 });
 toile.addEventListener('pointermove', (e) => {
   if (pointeurs.has(e.pointerId)) pointeurs.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -518,6 +569,13 @@ toile.addEventListener('pointermove', (e) => {
     const [a, b] = [...pointeurs.values()];
     niveau = -1;
     zoomCible = borne(pince.zoom * (Math.hypot(a!.x - b!.x, a!.y - b!.y) / pince.ecart), echelle(2) * 0.9, echelle(0) * 1.5);
+    return;
+  }
+  if (glisse && pointeurs.has(e.pointerId)) {
+    const dx = e.clientX - glisse.sx;
+    const dy = e.clientY - glisse.sy;
+    if (!glisse.bouge && Math.hypot(dx, dy) > 9) { glisse.bouge = true; suivre = false; }
+    if (glisse.bouge) { libre.x = glisse.cx - dx / cam.e; libre.y = glisse.cy - dy / cam.e / APLAT; }
     return;
   }
   if (e.pointerType !== 'mouse' && !pointeurs.has(e.pointerId)) return;
@@ -528,6 +586,7 @@ const fin = (e: PointerEvent): void => {
   pointeurs.delete(e.pointerId);
   if (pince) { if (pointeurs.size < 2) pince = null; if (etait === 2) return; }
   const pos = auSol(e);
+  glisse = null;
   lacher(pos, performance.now());
   // Un doigt qui se lève retire la main ; la souris, elle, reste au-dessus de la scène.
   mainPos = e.pointerType === 'mouse' ? pos : null;

@@ -1,5 +1,80 @@
 # Journal d'avancement
 
+## 4 décembre 2026, soir — J1b, présence et apprivoisement
+
+Retour de Flo après avoir joué J1a : la direction du dessin est bonne, le son convient, mais **elle
+reste statique en vitesse normale, on voit une succession de gestes plutôt qu'une vie, on sent le
+programme, et rien ne donne envie de rester dix minutes**. Il ne pouvait pas se promener dans la
+clairière, la caresse ne se voyait pas, l'affichage n'était pas tout à fait fluide.
+
+Lecture : le défaut n'est pas dans ce qu'elle apprend, mais dans l'absence de réaction au joueur,
+dans un mouvement fait de blocs, et dans l'absence de but pour le joueur. L'ordre de J1 change donc :
+la présence et la relation passent avant le plan sur plusieurs gestes et le réseau liquide.
+
+### Fait
+
+- **Attention** : un bruit, la main qui arrive ou qui surgit, une caresse l'interrompent. Elle
+  s'arrête, se tourne, dresse les antennes, puis reprend ou change d'avis aussitôt.
+- **Éveil** : une grandeur continue (émotions, sommeil, nuit, ennui) qui règle son allure, le temps
+  qu'elle met à se mettre en route, la fréquence de ses petits gestes.
+- **Allures** : `Decision.allure`. Elle flâne, marche, trotte vers ce qui presse, court quand elle a
+  peur ; elle s'élance et ralentit au lieu de partir et de s'arrêter net.
+- **Temps d'arrêt avant de partir** : elle regarde d'abord où elle va.
+- **Flânerie** : quelques pas sans but, à la place d'une partie du repos assis.
+- **Confiance envers la main**, de 0 à 1, qui part du génome (audace, goût de la main). Une main
+  calme à portée la fait monter ; un geste brusque ou une main qui surgit tout près la fait chuter
+  et l'effraie. Méfiante, elle se tient à distance et s'écarte si la main avance ; confiante, elle
+  vient tout près.
+- **Donner** : ce que la main tient peut être pris ou mangé. Elle n'ose que si la faim ou la
+  confiance l'emporte, et rien ne gagne sa confiance plus vite.
+- **Montrer** : ce que la main a tenu ou fait sonner l'intéresse pendant trois minutes ; elle va voir
+  et essaie, de préférence le geste qu'elle a entendu.
+- **Caresse** : elle crispe une Müne méfiante ; elle arrête une Müne confiante, qui en profite.
+- La main se sent à moins de trois cases même sans être regardée.
+- Page : glisser sur le sol promène la vue (un bouton ramène à elle), la main se pose sur sa tête
+  pour la caresser avec des cœurs et un ronronnement, son corps dit la méfiance ou la confiance,
+  la relation s'affiche en mots (« Elle se méfie de toi », « Elle te tolère »…), l'étiquette de ce
+  qu'elle fait a quitté l'écran pour le panneau, le fil ne montre plus que les vraies découvertes.
+- 31 essais passent (environ quatre minutes).
+- Fluidité : le sol est peint une fois dans une image tampon ; flou d'arrière-plan des panneaux,
+  vignette et taches de lumière ne sont plus recalculés à chaque image.
+
+### Mesures
+
+- Téléphone émulé, processeur ralenti quatre fois, sans carte graphique : de 115 à 55 millisecondes
+  par image de près. Reste un à-coup quand l'image du sol est refaite (toutes les quelques secondes
+  de marche). **Non mesuré sur un vrai téléphone.**
+- Dix minutes de main calme à trois cases : confiance de 0,32 à 0,62. Dix minutes de main agitée :
+  de 0,32 à 0,00, et 400 secondes passées à s'écarter.
+- Affamée, sans autre fruit : elle vient manger dans la main après 161 secondes d'hésitation.
+- Huit âmes sur 24 heures seules : actives 19 à 28 % de la journée (13 à 24 % avant), aucune en détresse.
+
+### Regard critique
+
+- **Je ne sais pas si cela suffit à donner l'impression de vie** : c'est exactement ce qu'un essai
+  automatique ne dit pas. Seul l'avis de Flo en vitesse normale compte ici.
+- **La confiance est un seul nombre, avec des règles écrites** (distance de confort, recul). C'est
+  lisible et cela se joue, mais ce n'est pas un apprentissage émergent comme le reste de sa mémoire.
+- **Le rythme d'apprivoisement n'est réglé sur aucun vrai joueur.** Trop rapide, il n'y a pas
+  d'histoire ; trop lent, on abandonne.
+- **Une souris qui survole la scène est une main toujours présente** : sur ordinateur, on l'effraie
+  sans le vouloir en traversant l'écran.
+- **Montrer n'est pas enseigner** : elle s'intéresse à ce que la main touche, elle n'imite pas un geste vu.
+- L'appel reste presque aussi fréquent sans réponse qu'avec (82 contre 72 en seize heures).
+- Toujours vrai : un seul geste prévu à la fois, envies issues d'une grammaire écrite, sommeil mal
+  tenu par la nuit, tambour comme remède universel à l'ennui, âmes au rythme trop semblable.
+- Toujours pas de but de jeu au-delà de la relation : ni besoin que le joueur seul comble, ni
+  progression visible, ni seconde Müne.
+
+### Prochaine tâche
+
+1. Avis de Flo en vitesse normale : réagit-elle, bouge-t-elle, a-t-on envie de l'apprivoiser ?
+2. Selon cet avis : donner un rôle au joueur que rien d'autre ne remplit (lui apprendre un geste en
+   le montrant, répondre à ses appels), puis le plan sur plusieurs gestes.
+3. Transformer le balayage d'âmes en essai ; mesurer sur téléphone.
+
+---
+
 ## 4 décembre 2026 — J1a, premier cerveau qui apprend
 
 Jalon en cours : **J1 · Une Müne**, première étape (vecteurs et volonté), sur la branche `j1-une-mune`.
