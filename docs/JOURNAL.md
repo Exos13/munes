@@ -5,7 +5,8 @@
 Aucun code dans cette session. Flo craint un jeu trop intellectuel, sans plaisir d'action. Décisions
 écrites dans `docs/DECISIONS.md` (section du même nom) : plusieurs outils, chaque outil est une
 question posée au cerveau, boucle en cinq temps (faire, réagir, imiter, faire seule, nouvel outil),
-la main peut blesser ou tuer par inadvertance ou par volonté.
+la main peut blesser ou tuer par inadvertance ou par volonté ; on commence par la blessure, plus ou
+moins grave selon l'outil, et elle se soigne.
 
 ### Regard critique
 

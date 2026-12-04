@@ -186,9 +186,19 @@ gestion » ne suffise pas à plaire, la progression étant plus lente que dans L
   plan sur plusieurs gestes. Le plan sert surtout le temps 4 ; l'imitation donne au joueur un rôle
   que lui seul remplit.
 
+### Choix de Flo sur la blessure, le même soir
+
+- **La gravité dépend du danger de l'outil** : une blessure plus ou moins grave, ou la mort pour
+  les outils les plus dangereux.
+- **On commence par la blessure seule**, plus ou moins grave. La mort par la main vient plus tard.
+- **Une blessure se soigne.** Conséquence tirée par Claude, à confirmer : soigner devient un geste
+  du joueur, donc une question posée au cerveau comme les autres (se laisse-t-elle approcher et
+  toucher quand elle a mal, selon sa confiance ?).
+
 ### Encore ouvert
 
-- Blessure avant la mort, ou mort directe ? Mort définitive ou non ?
+- Quand la mort arrivera : définitive ou non ?
+- Comment on soigne (un objet à appliquer, un geste, du repos) et ce qu'une blessure non soignée devient.
 - Ce que retient une Müne témoin (peur de l'outil, de la main, du lieu) et pour combien de temps.
   La décision « une peur ne s'efface pas, un nouvel apprentissage la recouvre » s'applique.
 - Garde-fou contre le coup involontaire au doigt sur un petit écran, sans retirer le risque.
