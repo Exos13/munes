@@ -46,6 +46,8 @@ export type Corps = {
   endormie: boolean;
   /** 0 = sèche, 1 = trempée. */
   mouille: number;
+  /** Vrai tant qu'elle est dans l'eau profonde. */
+  danger: boolean;
 };
 
 export type Geste =

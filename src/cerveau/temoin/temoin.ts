@@ -15,6 +15,8 @@ export type EtatTemoin = {
   objets: [string, Connu][];
   errance: Vec2 | null;
   errancePas: number;
+  repos: number;
+  auChaud: boolean;
 };
 
 const dist = (a: Vec2, b: Vec2): number => Math.hypot(a.x - b.x, a.y - b.y);
@@ -27,6 +29,10 @@ export class CerveauTemoin implements Cerveau {
   private objets = new Map<string, Connu>();
   private errance: Vec2 | null = null;
   private errancePas = 0;
+  /** Pas de repos restants avant de repartir. */
+  private repos = 0;
+  /** Vrai tant qu'elle reste au nid pour se réchauffer ou se rassurer. */
+  private auChaud = false;
   private p: Perception | null = null;
 
   constructor(graine: number, etat?: EtatTemoin) {
@@ -38,6 +44,8 @@ export class CerveauTemoin implements Cerveau {
       this.objets = new Map(etat.objets);
       this.errance = etat.errance;
       this.errancePas = etat.errancePas;
+      this.repos = etat.repos;
+      this.auChaud = etat.auChaud;
     }
   }
 
@@ -69,14 +77,56 @@ export class CerveauTemoin implements Cerveau {
     return undefined;
   }
 
-  private errer(raison: string): Decision {
+  /** Va vers une destination en contournant l'eau profonde qu'elle connaît. */
+  private aller(dest: Vec2, regard: string | null, raison: string): Decision {
     const ici = this.p!.soi.pos;
-    if (!this.errance || dist(this.errance, ici) < 1 || this.errancePas > 300) {
-      this.errance = { x: 2 + this.reel() * 36, y: 2 + this.reel() * 24 };
+    const fond = this.lieu('eauProfonde');
+    let vers = dest;
+    if (fond) {
+      const marge = fond.rayon + 0.8;
+      const dx = dest.x - ici.x;
+      const dy = dest.y - ici.y;
+      const d = Math.hypot(dx, dy) || 1;
+      const devant = { x: ici.x + (dx / d) * Math.min(1.5, d), y: ici.y + (dy / d) * Math.min(1.5, d) };
+      const rx = ici.x - fond.pos.x;
+      const ry = ici.y - fond.pos.y;
+      const r = Math.hypot(rx, ry) || 1;
+      if (r < marge) {
+        // Dedans ou au bord : sortir droit vers l'extérieur.
+        vers = { x: ici.x + (rx / r) * 2, y: ici.y + (ry / r) * 2 };
+      } else if (dist(devant, fond.pos) < marge) {
+        // La route passe par l'eau : longer le bord du côté de la destination.
+        const sens = -ry * dx + rx * dy >= 0 ? 1 : -1;
+        vers = { x: ici.x + ((-ry * sens) / r) * 2, y: ici.y + ((rx * sens) / r) * 2 };
+      }
+    }
+    return { geste: 'aller', vers, regard, raison };
+  }
+
+  private flaner(raison: string): Decision {
+    const ici = this.p!.soi.pos;
+    if (this.repos > 0) {
+      this.repos--;
+      return { geste: 'attendre', regard: null, raison: 'se repose' };
+    }
+    const arrivee = this.errance !== null && dist(this.errance, ici) < 1;
+    if (arrivee && raison === 'flâne') {
+      // Arrivée quelque part sans urgence : une pause de 20 à 120 secondes.
+      this.errance = null;
+      this.repos = 200 + Math.floor(this.reel() * 1000);
+      return { geste: 'attendre', regard: null, raison: 'se repose' };
+    }
+    if (!this.errance || arrivee || this.errancePas > 400) {
+      const fond = this.lieu('eauProfonde');
+      let essai: Vec2;
+      do {
+        essai = { x: 2 + this.reel() * 36, y: 2 + this.reel() * 24 };
+      } while (fond && dist(essai, fond.pos) < fond.rayon + 1);
+      this.errance = essai;
       this.errancePas = 0;
     }
     this.errancePas++;
-    return { geste: 'aller', vers: this.errance, regard: null, raison };
+    return this.aller(this.errance, null, raison);
   }
 
   decider(): Decision {
@@ -84,22 +134,25 @@ export class CerveauTemoin implements Cerveau {
     if (!p) return { geste: 'attendre', regard: null, raison: 'rien perçu' };
     const { besoins: b, pos } = p.soi;
 
-    if (p.soi.endormie && b.sommeil > 0.1) return { geste: 'dormir', regard: null, raison: 'dort' };
+    // Une urgence la réveille. Sinon elle dort jusqu'à être reposée.
+    const urgence = b.soif > 0.85 || b.faim > 0.85 || b.vessie > 0.9 || b.intestin > 0.9;
+    if (p.soi.endormie && b.sommeil > 0.1 && !urgence) return { geste: 'dormir', regard: null, raison: 'dort' };
 
     if (b.vessie > 0.7 || b.intestin > 0.7) {
       const nid = this.lieu('nid');
       if (!nid || dist(nid.pos, pos) >= 5) return { geste: 'soulager', regard: null, raison: 'se soulage' };
       const loin = { x: nid.pos.x + (pos.x >= nid.pos.x ? 6 : -6), y: nid.pos.y + (pos.y >= nid.pos.y ? 3 : -3) };
-      return { geste: 'aller', vers: loin, regard: null, raison: 's’éloigne du nid' };
+      return this.aller(loin, null, 's’éloigne du nid');
     }
 
     if (b.soif > 0.5) {
       const eau = this.lieu('bassin') ?? this.lieu('source');
       if (eau) {
-        if (dist(eau.pos, pos) <= eau.rayon - 0.2) return { geste: 'boire', regard: eau.id, raison: 'boit' };
-        return { geste: 'aller', vers: eau.pos, regard: eau.id, raison: 'va boire' };
+        // Elle boit depuis le bord, sans entrer dans l'eau.
+        if (dist(eau.pos, pos) <= eau.rayon + 0.6) return { geste: 'boire', regard: eau.id, raison: 'boit' };
+        return this.aller(eau.pos, eau.id, 'va boire');
       }
-      return this.errer('cherche de l’eau');
+      return this.flaner('cherche de l’eau');
     }
 
     if (b.faim > 0.5) {
@@ -109,27 +162,35 @@ export class CerveauTemoin implements Cerveau {
       }
       if (proche) {
         if (dist(proche[1].pos, pos) <= 0.9) return { geste: 'manger', cible: proche[0], regard: proche[0], raison: 'mange' };
-        return { geste: 'aller', vers: proche[1].pos, regard: proche[0], raison: 'va manger' };
+        return this.aller(proche[1].pos, proche[0], 'va manger');
       }
       const buisson = this.lieu('buisson');
-      if (buisson && dist(buisson.pos, pos) > 1) return { geste: 'aller', vers: buisson.pos, regard: buisson.id, raison: 'va au buisson' };
-      return this.errer('cherche à manger');
+      if (buisson && dist(buisson.pos, pos) > 1) return this.aller(buisson.pos, buisson.id, 'va au buisson');
+      return this.flaner('cherche à manger');
+    }
+
+    // Froid ou peur : rester au nid jusqu'à ce que cela passe.
+    if (b.chaleur > 0.6 || b.securite > 0.7) this.auChaud = true;
+    if (this.auChaud && b.chaleur < 0.3 && b.securite < 0.3) this.auChaud = false;
+    const nid = this.lieu('nid');
+    if (this.auChaud && nid) {
+      if (dist(nid.pos, pos) > nid.rayon - 0.3) return this.aller(nid.pos, nid.id, 'rentre se mettre à l’abri');
+      return { geste: 'attendre', regard: null, raison: 'reste à l’abri' };
     }
 
     if (b.sommeil > 0.7) {
-      const nid = this.lieu('nid');
-      if (nid && dist(nid.pos, pos) > nid.rayon - 0.3) return { geste: 'aller', vers: nid.pos, regard: nid.id, raison: 'rentre au nid' };
+      if (nid && dist(nid.pos, pos) > nid.rayon - 0.3) return this.aller(nid.pos, nid.id, 'rentre au nid');
       if (nid || b.sommeil > 0.9) return { geste: 'dormir', regard: null, raison: 's’endort' };
-      return this.errer('cherche où dormir');
+      return this.flaner('cherche où dormir');
     }
 
-    // Rien ne presse : flâner, et parfois frapper ce qui résonne à portée.
+    // Rien ne presse : flâner, se reposer, et parfois frapper ce qui résonne à portée.
     for (const o of p.objets) {
       if (o.props.resonant > 0.5 && o.porteur === null && dist(o.pos, pos) <= 0.9 && this.reel() < 0.02) {
         return { geste: 'frapper', cible: o.id, regard: o.id, raison: 'frappe pour entendre' };
       }
     }
-    return this.errer('flâne');
+    return this.flaner('flâne');
   }
 
   ressentir(_e: Effet): void {
@@ -144,6 +205,8 @@ export class CerveauTemoin implements Cerveau {
       objets: [...this.objets.entries()],
       errance: this.errance,
       errancePas: this.errancePas,
+      repos: this.repos,
+      auChaud: this.auChaud,
     };
   }
 }

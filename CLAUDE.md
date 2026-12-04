@@ -20,6 +20,9 @@ Ce dépôt contient le prototype jouable : une clairière, une main, jusqu'à qu
 - **Journal des causes.** Tout événement et toute décision s'ajoutent à `Journal`, avec leur cause.
 - **Un interrupteur et un repli par organe.** Chaque piste expérimentale se débranche sans casser le reste.
 - **Une seule scène.** Aucun atelier séparé : tout s'éprouve dans la clairière, sur le cerveau témoin.
+- **Regard critique.** Chaque lot se termine par une mesure sur la grille du vivant
+  (`src/essais/vivant.test.ts`) et par la liste de ce qui ne va pas, écrite dans `docs/JOURNAL.md`.
+  Un essai qui passe ne suffit pas : on compare la conduite à celle d'un jeune animal.
 - **Une porte par jalon.** Un jalon se ferme par un essai à l'aveugle joué par Flo. Un essai
   automatique réussi ne ferme jamais un jalon à lui seul.
 

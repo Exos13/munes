@@ -66,6 +66,20 @@ décision plus ancienne, la plus récente prime.
   (fréquent, sans délai, gratuit). Petit modèle par API pour la réflexion nocturne, avec un plafond
   de dépense quotidien codé en dur. Les deux sont comparés à l'aveugle à J2, sur les mêmes entrées.
 
+### Choix de Flo, 4 décembre en fin d'après-midi
+
+- **Réflexion nocturne par Sonnet**, via l'API. Un plafond de dépense quotidien reste codé en dur,
+  avec repli sur le modèle local s'il est atteint.
+- **La qualité du cerveau passe avant le coût de calcul.** Le temps de rattrapage d'une absence
+  n'est pas un problème tant qu'il ne se voit pas. Quatre moyens, à combiner :
+  1. un pas grossier hors écran, et le sommeil calculé d'un coup ;
+  2. le calcul d'avance : tant que le jeu est ouvert, un second fil simule l'avenir sans joueur à
+     partir de son dernier geste et garde des points de reprise ;
+  3. une scène d'arrivée de quelques secondes (la clairière au réveil) pendant laquelle le reste se calcule ;
+  4. un plafond d'absence fixé d'après les mesures.
+- **Regard critique demandé par Flo.** Ne pas valider ce qui ne va pas. Chaque lot est jugé sur la
+  grille du vivant et ses défauts sont écrits.
+
 ### Ajout au document de démarrage
 
 - Un treizième geste primitif, `soulager`, absent de la liste d'origine : sans lui, vessie et
@@ -74,4 +88,4 @@ décision plus ancienne, la plus récente prime.
 ### Décisions encore ouvertes
 
 - 2D ou 3D pour le rendu en facettes, à trancher à J1.
-- Le montant du plafond quotidien de dépense pour l'API.
+- Le montant du plafond quotidien de dépense pour l'API (proposition : 0,10 € par jour).

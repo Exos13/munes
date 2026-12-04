@@ -12,13 +12,43 @@ Jalon en cours : **J0 · Socle**, sur la branche `j0-socle`.
   treize gestes, neuf besoins, perception locale (vue en cône, ouïe sans auteur, poids senti en portant).
 - `src/cerveau/interface.ts` et `src/cerveau/temoin/` : interface de cerveau et cerveau témoin à seuils.
 - `src/sim/simulation.ts` : boucle d'un pas, entrées du joueur datées, sauvegarde, bifurcation.
-- `src/essais/` : Rejouer, Sauvegarde, Non-omniscience, une journée du témoin, mesures. 16 essais passent.
+- `src/essais/` : Rejouer, Sauvegarde, Non-omniscience, une journée du témoin, mesures. 17 essais passent, dont la grille du vivant (`vivant.test.ts`).
 
 ### Mesures (machine de développement dans le nuage, cerveau témoin)
 
-- Un pas avec une Müne : environ 8 microsecondes. Avec quatre Münes : environ 32 microsecondes.
-- Rattrapage de sept jours d'absence au pas fin (1,2 million de pas, quatre Münes) : environ 38 secondes.
+- Un pas avec une Müne : environ 8 microsecondes. Avec quatre Münes : environ 27 à 32 microsecondes.
+- Rattrapage de sept jours d'absence au pas fin (1,2 million de pas, quatre Münes) : 32 à 38 secondes.
   Le cerveau complet sera bien plus lourd que le témoin : un pas grossier hors écran sera nécessaire.
+
+### Regard critique du 4 décembre : une journée du cerveau témoin
+
+Mesuré sur 24 heures de jeu et trois graines, avant corrections :
+
+- 80 % du temps à flâner, sans jamais s'arrêter : 138 000 cases parcourues en une journée.
+- Soif, froid, peur et besoin de contact bloqués au maximum.
+- Près de 8 000 pas passés dans l'eau profonde, faute de l'éviter.
+- Pour boire, elle devait entrer dans le bassin, donc se tremper et prendre froid.
+- Elle ne se réveillait pas quand la soif devenait urgente.
+
+Corrigé : boire depuis le bord, dépense ralentie pendant le sommeil, réveil sur urgence, nid qui
+réchauffe, eau profonde contournée et ralentissante, pauses après chaque déplacement, mise à l'abri
+quand elle a froid ou peur.
+
+Après corrections : repos éveillé 71 %, sommeil 20 %, flânerie 7 %, 13 000 cases par jour. Plus
+aucun besoin bloqué, sauf le contact.
+
+Ce qui reste mauvais, et que le cerveau témoin ne réglera pas :
+
+- **Les trois graines donnent le même budget de temps, au dixième de point près.** Aucune individualité.
+- **Les activités qui ont un but (boire, manger, rentrer) occupent 0,3 % de la journée.** Le reste est
+  de l'attente et de la marche au hasard.
+- **Elle visite les 70 zones de la carte de façon uniforme.** Un animal a des lieux favoris.
+- **Le sommeil est un bloc fixe déclenché par un seuil**, sans lien avec le jour et la nuit.
+- **Le besoin de contact monte à 1 et y reste** quand elle est seule : rien ne le soulage sans joueur.
+  À décider : plafond, accoutumance, ou moteur voulu de l'appel au joueur.
+- **Aucun jeu, aucune exploration dirigée** : elle frappe une coque au hasard une centaine de fois par jour.
+
+Ces chiffres sont la ligne de base que le cerveau complet devra battre à J1.
 
 ### Simplifications à connaître
 

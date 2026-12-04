@@ -144,7 +144,7 @@ export class Monde {
     const c: Corps = {
       id, stade, pos: { ...pos }, orientation: 0,
       vitesse: bebe ? 1 : 2, force: bebe ? 0.25 : 0.6, portee: 1,
-      besoins: besoinsVides(), porte: null, endormie: false, mouille: 0,
+      besoins: besoinsVides(), porte: null, endormie: false, mouille: 0, danger: false,
     };
     this.munes.push(c);
     return c;
@@ -156,6 +156,11 @@ export class Monde {
 
   private dansEau(pos: Vec2): boolean {
     return !!(this.lieuA(pos, 'bassin') || this.lieuA(pos, 'source') || this.lieuA(pos, 'eauProfonde'));
+  }
+
+  /** À portée d'une eau buvable, depuis le bord. */
+  private presDeLEau(pos: Vec2): boolean {
+    return this.lieux.some((l) => (l.genre === 'bassin' || l.genre === 'source') && distance(l.pos, pos) <= l.rayon + 0.8);
   }
 
   /** Bord de l'eau : glissant. */
@@ -233,7 +238,7 @@ export class Monde {
         const dist = Math.hypot(dx, dy);
         if (dist < 1e-6) { reussi = true; break; }
         const charge = c.porte ? this.poids(this.objets.get(c.porte)!) : 0;
-        const allure = (c.vitesse * PAS_MS / 1000) * (1 - 0.5 * borner(charge / c.force));
+        const allure = (c.vitesse * PAS_MS / 1000) * (1 - 0.5 * borner(charge / c.force)) * (this.lieuA(c.pos, 'eauProfonde') ? 0.3 : 1);
         const pasFait = Math.min(allure, dist);
         c.orientation = Math.atan2(dy, dx);
         // La lisière borne la clairière.
@@ -282,7 +287,7 @@ export class Monde {
       }
       case 'boire': {
         const o = c.porte ? this.objets.get(c.porte) : undefined;
-        if (this.lieuA(c.pos, 'bassin') || this.lieuA(c.pos, 'source')) {
+        if (this.presDeLEau(c.pos)) {
           reussi = true;
         } else if (o && o.contenu > 0.2) {
           o.contenu = 0;
@@ -328,7 +333,6 @@ export class Monde {
       case 'dormir': {
         const garni = [...this.objets.values()].some((o) => o.porteur === null && o.props.souple > 0.6 && distance(o.pos, c.pos) < 0.6);
         b.sommeil = borner(b.sommeil - (garni ? 1.3 : 1) / (4 * PAS_PAR_HEURE));
-        if (this.lieuA(c.pos, 'nid')) b.chaleur = borner(b.chaleur - 0.0005);
         reussi = true;
         break;
       }
@@ -346,10 +350,12 @@ export class Monde {
     }
 
     this.vieillirBesoins(c);
-    if (this.lieuA(c.pos, 'eauProfonde')) {
-      evenement = 'danger';
+    const auFond = !!this.lieuA(c.pos, 'eauProfonde');
+    if (auFond) {
+      if (!c.danger) evenement = 'danger';
       b.securite = borner(b.securite + 0.02);
     }
+    c.danger = auFond;
     if (c.porte) {
       const o = this.objets.get(c.porte);
       if (o) o.pos = { ...c.pos };
@@ -364,15 +370,17 @@ export class Monde {
     const facteur = c.stade === 'bebe' ? 2 : 1;
     for (const k of BESOINS) {
       if (k === 'sommeil' && c.endormie) continue;
-      b[k] = borner(b[k] + MONTEE[k] * facteur);
+      const ralenti = c.endormie && (k === 'faim' || k === 'soif') ? 0.4 : 1;
+      b[k] = borner(b[k] + MONTEE[k] * facteur * ralenti);
     }
+    if (this.main && distance(this.main, c.pos) <= 3) b.contact = borner(b.contact - 0.001);
     if (this.dansEau(c.pos)) {
       c.mouille = 1;
       b.proprete = borner(b.proprete - 0.002);
     } else {
       c.mouille = borner(c.mouille - 0.0005);
     }
-    b.chaleur = borner(b.chaleur + (c.mouille > 0.3 ? 0.0002 : -0.0002));
+    b.chaleur = borner(b.chaleur + (c.mouille > 0.3 ? 0.0002 : -0.0002) - (this.lieuA(c.pos, 'nid') ? 0.0005 : 0));
     b.securite = borner(b.securite - 0.0003);
   }
 
