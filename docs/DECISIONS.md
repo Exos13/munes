@@ -304,8 +304,8 @@ Choix faits par Claude en écrivant, à confirmer par Flo après avoir joué.
   pas » pour remettre en question ce qu'elle fait ; le souffle et les petits gestes au repos suivent
   ses horloges à l'écran ; l'élan pèse un peu sur l'envie de se poser.
 - **Interrupteurs** : `vivant-sans-espace`, `vivant-sans-oscillateurs`, cumulables. Les deux coupés,
-  le cerveau donne les mêmes journées qu'avant l'étape (vérifié sur deux âmes, 24 heures), aux deux
-  corrections ci-dessous près.
+  le cerveau donnait les mêmes journées qu'avant l'étape (vérifié sur deux âmes, 24 heures, avant
+  les deux corrections ci-dessous, qui s'appliquent aussi au repli).
 - **Deux corrections du cerveau d'avant**, faites parce qu'une âme sur huit environ restait affamée
   des heures une chose inutile en main :
   1. poser ce qu'elle tient a désormais une valeur quand cela ne fait pas tomber les fruits (« pour
