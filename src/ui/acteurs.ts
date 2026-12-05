@@ -705,6 +705,28 @@ export const dessinerObjet = (c: Ctx, o: Objet, x: number, yMonde: number, t: nu
       poly(c, [x + r * 0.85, y - r * 0.7, x + r, y, x + r * 0.5, y + r * 0.2, x + r * 0.45, y - r * 0.25], '#687270');
       break;
     }
+    case 'balle': {
+      // Une boule à facettes ; ses facettes tournent avec le chemin parcouru, pour qu'on la voie rouler.
+      const r = 0.23;
+      const cy = y - r * 0.95;
+      const tour = (o.pos.x + o.pos.y) * 2.4;
+      const pts: [number, number][] = [];
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * 6.28 + tour;
+        pts.push([x + Math.cos(a) * r, cy + Math.sin(a) * r]);
+      }
+      const cx = x + Math.cos(tour * 0.7) * 0.05;
+      const cz = cy + Math.sin(tour * 0.7) * 0.05;
+      for (let i = 0; i < 8; i++) {
+        const a = pts[i]!;
+        const b = pts[(i + 1) % 8]!;
+        const haut = (a[1] + b[1]) / 2 < cy;
+        const gauche = (a[0] + b[0]) / 2 < x;
+        poly(c, [cx, cz, a[0], a[1], b[0], b[1]], haut ? (gauche ? '#dcc0fa' : '#b78be8') : gauche ? '#8f5bd0' : '#6a3aa8');
+      }
+      poly(c, [x - 0.11, cy - 0.1, x - 0.05, cy - 0.15, x - 0.02, cy - 0.07], '#f6ecff');
+      break;
+    }
     default: { // écorce et toute chose inconnue : une plaque courbe
       const l = 0.4;
       poly(c, [x - l, y - 0.05, x - l * 0.7, y - 0.3, x + l * 0.75, y - 0.34, x + l, y - 0.08, x + l * 0.8, y + 0.1, x - l * 0.75, y + 0.12], '#7b5a3e');

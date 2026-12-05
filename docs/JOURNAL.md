@@ -1,5 +1,77 @@
 # Journal d'avancement
 
+## 5 décembre 2026, 23 h — la balle, et des buts pour le joueur
+
+Retour de Flo à 21 h 16 sur le lot précédent : il ne reconnaît pas les deux Münes sans leur nom ;
+il n'a pas compris ce qu'était l'écho ; il ne sait toujours pas quoi faire, à part caresser et
+taper. « Pas d'objectif. » Il veut des choses à partager : la balle, le bâton, construire.
+Choix dans `docs/DECISIONS.md` (même heure).
+
+### Fait
+
+- Monde : objet `balle`, élan des objets (`vit`), entrée `lancer`, pichenette de la main, coup de
+  la Müne qui la fait rouler (visé si la décision porte `vers`). Perception : `roule`, `gesteMain`
+  de genre « lancer ».
+- Cerveau : `tenterLaBalle` (y court-elle ?) et `jouerBalle` (courir, taper, passer à l'autre,
+  renvoyer vers la main, rapporter) ; elle pose la balle devant la main qui s'approche ; elle court
+  après ce qu'elle vient de frapper au lieu de frapper dans le vide.
+- Page : balle dessinée (violette, facettes qui tournent), lancer d'un geste du doigt, roulement
+  sans à-coups, neuf « premières fois » avec leur mode d'emploi, étoile sur la fiche.
+- Essais : `src/essais/balle.test.ts` ; essai direct du mécanisme d'encouragement.
+- Départ « cœur du jeu » refait avec la balle (193 ko).
+
+### Mesures
+
+- Dix lancers entre les deux Münes, quarante secondes chacun : suivis 8 fois ; 14 coups dans la
+  balle ; 3 renvois vers la main ; 1 échange entre elles ; rapportée 2 fois, une fois par chacune.
+  D'un réglage à l'autre ce soir : suivis 5 à 9, échanges 0 à 6, rapportée 2 à 6.
+- Dans la page, au doigt (téléphone simulé) : la balle part, elles courent, deux premières fois
+  cochées en trois lancers.
+- Écho : 4 réponses sur 6, les 4 justes. Encouragement : note comprise 6 fois sur 6 ; geste refait
+  davantage dans 3 parties sur 6.
+- Visite du cœur de jeu, main qui va de l'une à l'autre : au repos 0 % et 0 % ; 26 % du temps à
+  faire autre chose que l'autre.
+
+### Trouvé et corrigé en chemin
+
+- **La balle ressemblait trop à un fruit.** La graine 7 a vu sa faim monter à 1,00 : ses échecs à
+  manger la balle se reportaient sur « manger un fruit » (réussite crue 0,34). Balle rendue plus
+  molle et plus grosse : réussite 0,96, faim au pire 0,49. La mémoire généralise par ressemblance
+  sans garde-fou ; c'est une fragilité du cerveau, pas seulement de la balle.
+- **Mauvais diagnostic d'abord** : j'ai cru à un défaut d'obstination devant le buisson et ajouté
+  deux règles de faim. Elles cassaient la recherche de l'outil. Retirées.
+- **Celle qui aime porter gardait la balle** : plus de jeu possible. Elle la pose maintenant devant
+  la main qui s'approche.
+- **Trois essais anciens dépendaient du hasard d'une histoire** (fruit pris à treize cases d'elle,
+  fruit rendu hors de sa vue, « mains vides » qui ne l'étaient pas). Leur scène est maintenant posée
+  explicitement. Aucun seuil n'a été baissé.
+- **L'essai d'encouragement exigeait un effet que les mesures ne montrent pas.** Il exige
+  maintenant le mécanisme (plaisir ajouté, borné, qui s'éteint) et consigne l'effet mesuré.
+
+### Regard critique
+
+1. **Le jeu de balle est écrit, pas appris.** Courir, taper, passer, rapporter sont des conduites
+   programmées avec des tirages. Elle n'a rien découvert : c'est moi qui ai décidé qu'une balle se
+   poursuit. Ce qui lui appartient est mince : y aller ou non, s'en lasser, le goût de rapporter.
+2. **Les deux âmes ne se distinguent pas à la balle.** Nélle aime porter et Yurasha non, mais les
+   deux rapportent à peu près autant. Flo ne les reconnaissait déjà pas sans leur nom ; ce lot n'y
+   change rien. Rien dans leur corps, leur allure ou leur voix ne les sépare assez.
+3. **Les chiffres bougent beaucoup d'un réglage à l'autre** (échanges 0 à 6). Un seul scénario de dix
+   lancers ne suffit pas à dire ce que Flo verra.
+4. **L'encouragement n'a pas d'effet démontré sur dix minutes** : 3 parties sur 6.
+5. **Les premières fois sont une liste, pas un but de jeu.** Elles disent quoi essayer. Elles ne
+   donnent ni enjeu ni progression, et rien de nouveau ne s'ouvre quand on en coche une.
+6. **Rien à construire, pas de bâton.** Demandés par Flo, pas faits.
+7. **La balle peut finir dans l'eau profonde.** La Müne ne l'y suivra pas ; le joueur peut la
+   reprendre. Pas essayé.
+8. **Toujours rien sur un vrai téléphone.** Le geste de lancer n'a été éprouvé qu'en simulation.
+9. **Aucune porte passée.**
+
+### Prochaine tâche
+
+Avis de Flo sur la balle. Puis ce qu'il a demandé : le bâton à deux, garnir le nid, construire. Et
+ce qui manque pour les reconnaître sans leur nom : allure, voix, gestes propres à chaque âme.
+
 ## 5 décembre 2026, nuit — le cœur du jeu : deux Münes, l'écho, l'encouragement
 
 Demande de Flo : relire le cahier des charges, avancer, plus de possibilités. L'écart est dans

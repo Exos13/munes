@@ -28,6 +28,8 @@ export const MODELES: Record<string, Proprietes> = {
   branche: p(0, 0.8, 0.9, 0.1, 0.1, 0.4, 0, 0, 0.4),
   pierre: p(0, 1, 0.1, 0, 0.2, 0.9, 0.3, 0, 0.3),
   ecorce: p(0.6, 0.6, 0.7, 0.2, 0.5, 0.3, 0, 0, 0.5),
+  // Une boule de mousse serrée : légère, ronde, elle roule quand on la pousse.
+  balle: p(0, 0.1, 0, 0.9, 0.6, 0.1, 0, 0, 0.1),
 };
 
 /** Un fruit tombé se garde deux heures. */
@@ -50,6 +52,8 @@ const MONTEE: Besoins = {
 export type EntreeJoueur =
   | { pas: number; genre: 'saisir'; objet: string }
   | { pas: number; genre: 'deplacer'; objet: string; vers: Vec2 }
+  /** La main lâche ce qu'elle tient avec de l'élan : la chose part, roule ou glisse. « vit » est en cases par pas. */
+  | { pas: number; genre: 'lancer'; objet: string; vers: Vec2; vit: Vec2 }
   | { pas: number; genre: 'main'; vers: Vec2 | null }
   /** La main frappe un objet : il sonne. */
   | { pas: number; genre: 'frapper'; objet: string }
@@ -85,7 +89,7 @@ export class Monde {
   /** Sons émis au pas précédent, entendus à ce pas. */
   sons: (Son & { pos: Vec2 })[] = [];
   /** La chose que la main a frappée pendant ce pas. Ne dure qu'un pas : rien à sauvegarder. */
-  private coupMain: string | null = null;
+  private coupMain: { geste: 'frapper' | 'lancer'; objet: string } | null = null;
   private sonsNouveaux: (Son & { pos: Vec2 })[] = [];
   main: Vec2 | null = null;
   visite: { arrivee: number; signe: number } | null = null;
@@ -160,6 +164,7 @@ export class Monde {
     for (let i = 0; i < 6; i++) this.ajouterObjet('feuille', this.auHasard());
     for (let i = 0; i < 4; i++) this.ajouterObjet('branche', this.auHasard());
     for (let i = 0; i < 3; i++) this.ajouterObjet('pierre', this.auHasard());
+    this.ajouterObjet('balle', { x: 17.5, y: 16.5 });
   }
 
   private auHasard(): Vec2 {
@@ -233,7 +238,7 @@ export class Monde {
     const objets: ObjetVu[] = [];
     for (const o of this.objets.values()) {
       if (o.id === c.porte || !voit(o.pos)) continue;
-      objets.push({ id: o.id, genre: o.genre, props: { ...o.props, lourd: -1 }, pos: { ...o.pos }, porteur: o.porteur });
+      objets.push({ id: o.id, genre: o.genre, props: { ...o.props, lourd: -1 }, pos: { ...o.pos }, porteur: o.porteur, ...(o.vit && o.porteur === null ? { roule: true } : {}) });
     }
     const porte = c.porte ? this.objets.get(c.porte) : undefined;
     const acteurs: Perception['acteurs'] = [];
@@ -259,7 +264,7 @@ export class Monde {
       lieux: this.lieux.filter((l) => voit(l.pos) || distance(l.pos, c.pos) <= l.rayon).map((l) => ({ ...l, pos: { ...l.pos } })),
       acteurs,
       sons,
-      ...(this.coupMain && acteurs.some((x) => x.genre === 'main') ? { gesteMain: { geste: 'frapper' as const, objet: this.coupMain } } : {}),
+      ...(this.coupMain && acteurs.some((x) => x.genre === 'main') ? { gesteMain: { ...this.coupMain } } : {}),
       lumiere: this.lumiere(),
       visite: this.visite ? { depuis: this.pas - this.visite.arrivee, signe: this.pas - this.visite.signe } : null,
     };
@@ -396,6 +401,15 @@ export class Monde {
         if (o) {
           this.emettre(c.pos, borner(0.3 + 0.7 * (1 - o.props.large) - 0.2 * o.contenu), o.props.resonant * (1 - 0.5 * o.contenu));
           reussi = true;
+          // Taper dans la balle la fait rouler : droit devant, ou vers l'endroit visé.
+          if (o.genre === 'balle' && o.porteur === null) {
+            const ux = d.vers ? d.vers.x - o.pos.x : o.pos.x - c.pos.x;
+            const uy = d.vers ? d.vers.y - o.pos.y : o.pos.y - c.pos.y;
+            const loin = Math.hypot(ux, uy);
+            const a = (loin < 0.05 ? c.orientation : Math.atan2(uy, ux)) + this.hasard.entre(-0.2, 0.2);
+            const v = d.vers ? Math.min(0.8, 0.2 + 0.075 * loin) : this.hasard.entre(0.35, 0.6);
+            o.vit = { x: Math.cos(a) * v, y: Math.sin(a) * v };
+          }
         }
         break;
       }
@@ -532,13 +546,32 @@ export class Monde {
     }
     if (e.genre === 'frapper') {
       const o = this.objets.get(e.objet);
-      if (o) { this.emettre(o.pos, borner(0.3 + 0.7 * (1 - o.props.large) - 0.2 * o.contenu), o.props.resonant * (1 - 0.5 * o.contenu)); this.coupMain = o.id; }
+      if (o) { this.emettre(o.pos, borner(0.3 + 0.7 * (1 - o.props.large) - 0.2 * o.contenu), o.props.resonant * (1 - 0.5 * o.contenu)); this.coupMain = { geste: 'frapper', objet: o.id };
+        // Une pichenette dans la balle la fait rouler.
+        if (o.genre === 'balle' && o.porteur === null) {
+          const a = this.hasard.entre(0, 2 * Math.PI);
+          o.vit = { x: Math.cos(a) * 0.4, y: Math.sin(a) * 0.4 };
+          this.coupMain = { geste: 'lancer', objet: o.id };
+        }
+      }
       return;
     }
     const o = this.objets.get(e.objet);
     if (!o || (o.porteur !== null && o.porteur !== 'joueur')) return;
     if (e.genre === 'saisir') {
       o.porteur = 'joueur';
+      delete o.vit;
+      return;
+    }
+    if (e.genre === 'lancer') {
+      o.porteur = null;
+      o.pos = { x: borner(e.vers.x, 1, LARGEUR - 1), y: borner(e.vers.y, 1, HAUTEUR - 1) };
+      // La balle part vite et loin ; le reste glisse un peu et s'arrête.
+      const v = Math.hypot(e.vit.x, e.vit.y);
+      const max = o.genre === 'balle' ? 1 : 0.45;
+      const k = v > max ? max / v : 1;
+      if (v > 0.05) o.vit = { x: e.vit.x * k, y: e.vit.y * k };
+      this.coupMain = { geste: 'lancer', objet: o.id };
       return;
     }
     o.porteur = null;
@@ -550,6 +583,19 @@ export class Monde {
     this.sons = this.sonsNouveaux;
     this.sonsNouveaux = [];
     this.coupMain = null;
+    // Ce qui a de l'élan avance, ralentit, rebondit mollement au bord de la clairière.
+    for (const o of this.objets.values()) {
+      if (!o.vit) continue;
+      if (o.porteur !== null) { delete o.vit; continue; }
+      o.pos.x += o.vit.x;
+      o.pos.y += o.vit.y;
+      if (o.pos.x < 1.5 || o.pos.x > LARGEUR - 1.5) { o.vit.x = -0.6 * o.vit.x; o.pos.x = borner(o.pos.x, 1.5, LARGEUR - 1.5); }
+      if (o.pos.y < 1.5 || o.pos.y > HAUTEUR - 1.5) { o.vit.y = -0.6 * o.vit.y; o.pos.y = borner(o.pos.y, 1.5, HAUTEUR - 1.5); }
+      const frein = o.genre === 'balle' ? 0.93 : 0.6;
+      o.vit.x *= frein;
+      o.vit.y *= frein;
+      if (Math.hypot(o.vit.x, o.vit.y) < 0.012) delete o.vit;
+    }
     this.pas++;
     if (this.pas % 6000 === 0) {
       // Le buisson refait un fruit toutes les dix minutes, jusqu'à quatre.

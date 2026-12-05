@@ -19,6 +19,8 @@ export type Objet = {
   porteur: string | null;
   /** Pas où il est apparu. Un fruit resté à terre finit par pourrir. */
   ne?: number;
+  /** Élan, en cases par pas, tant qu'il roule ou glisse. */
+  vit?: Vec2;
 };
 
 export type GenreLieu = 'source' | 'bassin' | 'eauProfonde' | 'nid' | 'buisson';
@@ -106,6 +108,8 @@ export type ObjetVu = {
   props: Proprietes;
   pos: Vec2;
   porteur: string | null;
+  /** Elle la voit rouler ou glisser. */
+  roule?: boolean;
 };
 
 export type Son = {
@@ -134,8 +138,8 @@ export type Perception = {
   objets: ObjetVu[];
   lieux: Lieu[];
   acteurs: { id: string; genre: 'mune' | 'main'; pos: Vec2 }[];
-  /** Ce que la main vient de faire sous ses yeux, à ce pas : elle a frappé une chose. Absent si elle ne perçoit pas la main. */
-  gesteMain?: { geste: 'frapper'; objet: string };
+  /** Ce que la main vient de faire sous ses yeux, à ce pas : elle a frappé une chose, ou l'a lancée. Absent si elle ne perçoit pas la main. */
+  gesteMain?: { geste: 'frapper' | 'lancer'; objet: string };
   sons: Son[];
   /** Lumière du jour, de 0 (nuit) à 1 (plein jour). */
   lumiere: number;

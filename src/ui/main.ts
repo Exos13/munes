@@ -101,6 +101,10 @@ const poserMain = (pos: Vec2 | null, enDouceur = false): void => {
   if (!pos || !mainPos || !enDouceur) mainPos = pos;
 };
 let tenu: { id: string; origine: Vec2; depuis: number; depart: Vec2 } | null = null;
+/** Les derniers points du doigt pendant qu'il tient une chose : un geste vif en la lâchant la lance. */
+let traine: { pos: Vec2; t: number }[] = [];
+/** Où étaient, au pas d'avant, les choses qui roulent : pour les dessiner sans à-coups. */
+const avantChoses = new Map<string, Vec2>();
 let caresse: string | null = null;
 /** La caméra suit la Müne, ou reste où le joueur l'a fait glisser. */
 let suivre = true;
@@ -132,6 +136,43 @@ const installer = (s: Simulation): void => {
 
 // ───────────────────────── Un pas de simulation ─────────────────────────
 
+/**
+ * Les premières fois : ce que le joueur peut vivre avec elles, coché quand cela arrive sous ses yeux.
+ * Ce sont ses buts. Rien n'y est donné d'avance : chaque ligne se gagne dans la clairière.
+ */
+const PREMIERES: { id: string; titre: string; comment: string }[] = [
+  { id: 'course', titre: 'Elle court après la balle', comment: 'Prends la balle violette et lâche-la d’un geste vif du doigt, près d’elle.' },
+  { id: 'rapporte', titre: 'Elle te rapporte la balle', comment: 'Lance-la plusieurs fois. Celle qui aime porter te la ramène ; une caresse à ce moment-là, et elle y prendra goût.' },
+  { id: 'renvoi', titre: 'Elle te renvoie la balle', comment: 'Lance la balle pas trop loin : celle qui te fait confiance peut taper dedans vers ta main.' },
+  { id: 'passe', titre: 'Elles se renvoient la balle', comment: 'Lance la balle quand elles sont toutes les deux près de toi.' },
+  { id: 'echo', titre: 'Elle répond à tes coups', comment: 'Tapote deux ou trois fois une coque, une branche ou une pierre près d’elle, puis attends.' },
+  { id: 'encourage', titre: 'Tu l’encourages', comment: 'Caresse-la pendant qu’elle fait quelque chose : elle le refera plus volontiers.' },
+  { id: 'main', titre: 'Elle mange dans ta main', comment: 'Prends un fruit, tiens-le près d’elle sans le lâcher.' },
+  { id: 'rendu', titre: 'Tu lui rends ce que tu lui as pris', comment: 'Prends la chose qu’elle allait chercher, laisse-la réclamer, puis repose-la devant elle.' },
+  { id: 'outil', titre: 'Elle fait tomber un fruit avec un outil', comment: 'Laisse-la avoir faim près du buisson, une branche à portée. Ne l’aide pas.' },
+];
+const CLE_PREMIERES = 'munes-j1-premieres';
+let premieres = new Set<string>();
+try { premieres = new Set(JSON.parse(localStorage.getItem(CLE_PREMIERES) ?? '[]') as string[]); } catch { /* pas de stockage */ }
+let dernierCoupBalle: { qui: string; pas: number } | null = null;
+const gagner = (id: string): void => {
+  if (premieres.has(id) || silencieux || aveugle) return;
+  premieres.add(id);
+  try { localStorage.setItem(CLE_PREMIERES, JSON.stringify([...premieres])); } catch { /* pas de stockage */ }
+  const p = PREMIERES.find((x) => x.id === id);
+  if (p) afficherNote(`★ Première fois : ${p.titre.charAt(0).toLowerCase()}${p.titre.slice(1)} (${premieres.size} sur ${PREMIERES.length})`);
+  try { navigator.vibrate?.([20, 60, 20]); } catch { /* sans vibreur */ }
+  derniereFiche = 0;
+};
+const afficherPremieres = (): void => {
+  const html = PREMIERES.map((p) => premieres.has(p.id)
+    ? `<li class="eu"><b>✓</b><span>${p.titre}</span></li>`
+    : `<li><b>○</b><span>${p.titre}<small>${p.comment}</small></span></li>`).join('');
+  if ($('premieres').innerHTML !== html) $('premieres').innerHTML = html;
+  const titre = `À vivre avec elles · ${premieres.size} sur ${PREMIERES.length}`;
+  if ($('premieresTitre').textContent !== titre) $('premieresTitre').textContent = titre;
+};
+
 const signeDe = (note: string): string =>
   note.includes('ça lui plaît') || note.startsWith('se sent encouragée') || note.startsWith('n’a plus peur') || note.startsWith('ne craint plus') ? '♥'
     : note.includes('n’y arrive pas') || note.startsWith('se ravise') ? '?' : '!';
@@ -155,6 +196,8 @@ const afficherNote = (texte: string): void => {
 const unPas = (maintenant: number): void => {
   const m = sim.monde;
   for (const c of m.munes) avant.set(c.id, { x: c.pos.x, y: c.pos.y });
+  avantChoses.clear();
+  for (const o of m.objets.values()) if (o.vit && o.porteur === null) avantChoses.set(o.id, { x: o.pos.x, y: o.pos.y });
   // La main rejoint sans hâte l'endroit voulu quand le doigt l'a posée plus loin.
   if (mainPos && mainVoulue && mainPos !== mainVoulue) {
     const dd = distance(mainPos, mainVoulue);
@@ -177,6 +220,16 @@ const unPas = (maintenant: number): void => {
     const d = sim.dernieresDecisions.get(c.id);
     if (!d) continue;
     const v = vues.get(c.id);
+    // Les premières fois se gagnent sur ce qu'elle fait vraiment, pas sur une note.
+    if (d.geste === 'frapper' && (d.raison === 'tape dans la balle' || d.raison === 'passe la balle' || d.raison === 'te renvoie la balle')) {
+      if (d.raison === 'te renvoie la balle') gagner('renvoi');
+      gagner('course');
+      if (dernierCoupBalle && dernierCoupBalle.qui !== c.id && m.pas - dernierCoupBalle.pas < 90) gagner('passe');
+      dernierCoupBalle = { qui: c.id, pas: m.pas };
+    }
+    if (d.geste === 'poser' && d.raison === 'rapporte la balle') gagner('rapporte');
+    if (d.geste === 'frapper' && d.raison === 'répond') gagner('echo');
+    if (d.raison === 'mange dans la main') gagner('main');
     if (d.geste === 'frapper') {
       if (v) v.frappe = maintenant;
       if (d.cible) secousses.set(d.cible, maintenant);
@@ -184,6 +237,9 @@ const unPas = (maintenant: number): void => {
     if (d.notes) {
       for (const texte of d.notes) {
         carnet.push({ t: m.t, heure: m.heure(), texte, qui: c.id });
+        if (texte.startsWith('se sent encouragée')) gagner('encourage');
+        else if (texte.startsWith('tu lui rends')) gagner('rendu');
+        else if (texte.startsWith('comprend : secoue le buisson (avec')) gagner('outil');
         if (silencieux || aveugle || !digne(texte)) continue;
         if (v) v.bulle = { signe: signeDe(texte), jusqua: maintenant + 2400 };
         // Pas de rafale : une ligne toutes les trois secondes au plus, sauf pour ce qui touche à la main.
@@ -269,7 +325,10 @@ const dessiner = (maintenant: number, alpha: number): void => {
     const s = secousses.get(o.id);
     const secousse = s ? Math.max(0, 1 - (maintenant - s) / 260) : 0;
     const z = o.porteur === 'joueur' ? 0.55 : 0;
-    pieces.push({ y: o.pos.y + (z ? 0.3 : 0), dessiner: () => dessinerObjet(ctx, o, o.pos.x, o.pos.y, maintenant, z, false, secousse) });
+    const a = avantChoses.get(o.id);
+    const ox = a ? a.x + (o.pos.x - a.x) * alpha : o.pos.x;
+    const oy = a ? a.y + (o.pos.y - a.y) * alpha : o.pos.y;
+    pieces.push({ y: oy + (z ? 0.3 : 0), dessiner: () => dessinerObjet(ctx, o, ox, oy, maintenant, z, false, secousse) });
   }
   for (const c of m.munes) {
     let v = vues.get(c.id);
@@ -399,7 +458,10 @@ const fiche = (): void => {
   const heure = `${sim.monde.lumiere() > 0.5 ? '☀' : '☾'} ${hhmm(h)}`;
   if ($('heure').textContent !== heure) $('heure').textContent = heure;
   $('suivre').style.display = suivre ? 'none' : '';
+  const buts = `★ ${premieres.size} sur ${PREMIERES.length}`;
+  if ($('buts').textContent !== buts) $('buts').textContent = buts;
   if (!panneauOuvert) return;
+  afficherPremieres();
 
   $('titre').textContent = aveugle ? 'Müne' : lecture ? `${nom}, née sous ${lecture.constellation}` : 'Müne';
   $('ame').innerHTML = aveugle
@@ -428,6 +490,7 @@ const ouvrir = (oui: boolean): void => {
   if (oui) fiche();
 };
 $('menu').addEventListener('click', () => ouvrir(true));
+$('buts').addEventListener('click', () => ouvrir(true));
 $('fermer').addEventListener('click', () => ouvrir(false));
 $('voile').addEventListener('click', () => ouvrir(false));
 
@@ -513,11 +576,13 @@ const ouvrirLeCoeur = (): void => {
   aveugle = false;
   document.body.classList.remove('aveugle');
   try { const brut = localStorage.getItem(CLE); if (brut && !brut.includes('"mune-2"')) localStorage.setItem(`${CLE}-seule`, brut); } catch { /* pas de stockage */ }
+  premieres = new Set();
+  try { localStorage.removeItem(CLE_PREMIERES); } catch { /* pas de stockage */ }
   const depart = structuredClone(coeur.sauvegarde) as unknown as Sauvegarde;
   installer(new Simulation(depart.graine, fabriquer, depart));
   carnet = structuredClone(coeur.carnet) as Note[];
   sim.jouer({ pas: sim.monde.pas, genre: 'horloge', heure: heureLocale() });
-  afficherNote(`${sim.monde.munes.map((c) => nomDeMune(c.id)).join(' et ')} vivent ici depuis trois jours et te connaissent. Tapote une chose près d’elles : elles peuvent te répondre. Une caresse pendant un geste, et elles le referont.`);
+  afficherNote(`${sim.monde.munes.map((c) => nomDeMune(c.id)).join(' et ')} vivent ici depuis trois jours et te connaissent. Prends la balle violette et lance-la d’un geste du doigt. L’étoile, en haut, liste neuf choses à vivre avec elles.`);
 };
 $('coeur').addEventListener('click', () => { ouvrirLeCoeur(); ouvrir(false); });
 $('nouvelle').addEventListener('click', () => {
@@ -609,8 +674,16 @@ const lacher = (pos: Vec2 | null, maintenant: number): void => {
       sim.jouer({ pas: sim.monde.pas, genre: 'deplacer', objet: tenu.id, vers: tenu.origine });
       sim.jouer({ pas: sim.monde.pas, genre: 'frapper', objet: tenu.id });
       secousses.set(tenu.id, maintenant);
-    } else sim.jouer({ pas: sim.monde.pas, genre: 'deplacer', objet: tenu.id, vers: pos ?? tenu.origine });
+    } else {
+      // L'élan du doigt au moment de lâcher, en cases par pas de jeu.
+      const vieux = traine.find((p) => maintenant - p.t < 140);
+      const dt = vieux ? maintenant - vieux.t : 0;
+      const vit = pos && vieux && dt > 25 ? { x: ((pos.x - vieux.pos.x) / dt) * PAS_MS, y: ((pos.y - vieux.pos.y) / dt) * PAS_MS } : null;
+      if (pos && vit && Math.hypot(vit.x, vit.y) > 0.22) sim.jouer({ pas: sim.monde.pas, genre: 'lancer', objet: tenu.id, vers: pos, vit });
+      else sim.jouer({ pas: sim.monde.pas, genre: 'deplacer', objet: tenu.id, vers: pos ?? tenu.origine });
+    }
   }
+  traine = [];
   tenu = null;
   caresse = null;
 };
@@ -678,6 +751,7 @@ toile.addEventListener('pointermove', (e) => {
   }
   if (e.pointerType !== 'mouse' && !pointeurs.has(e.pointerId)) return;
   poserMain(auSol(e));
+  if (tenu) { traine.push({ pos: auSol(e), t: performance.now() }); if (traine.length > 12) traine.shift(); }
 });
 const fin = (e: PointerEvent): void => {
   const etait = pointeurs.size;

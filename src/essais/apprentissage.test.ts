@@ -129,6 +129,13 @@ describe('Le buisson : un problème à résoudre', () => {
     // On pose donc la situation : la faim, des fruits là-haut, rien par terre. Elle a un quart d'heure.
     const mune = s.monde.munes[0]!;
     const buisson = s.monde.lieux.find((l) => l.genre === 'buisson')!;
+    // Les mains vides : ce qu'elle tenait est posé à ses pieds. Reste à savoir si elle le reprend pour le buisson.
+    if (mune.porte) {
+      const tenu = s.monde.objets.get(mune.porte)!;
+      tenu.porteur = null;
+      tenu.pos = { ...mune.pos };
+      mune.porte = null;
+    }
     let apres = -1;
     for (let i = 0; i < 9000 && apres < 0; i++) {
       mune.besoins.faim = Math.max(mune.besoins.faim, 0.8);

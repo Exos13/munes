@@ -88,6 +88,7 @@ export class Simulation {
         else if (e.genre === 'frapper') this.journal.ajouter(m.t, 'main', 'joueur', { geste: 'frapper', objet: e.objet });
         else if (e.genre === 'caresser') this.journal.ajouter(m.t, 'main', 'joueur', { geste: 'caresser', mune: e.mune });
         else if (e.genre === 'saisir') this.journal.ajouter(m.t, 'main', 'joueur', { geste: 'saisir', objet: e.objet });
+        else if (e.genre === 'lancer') this.journal.ajouter(m.t, 'main', 'joueur', { geste: 'lancer', objet: e.objet });
         else if (e.genre === 'deplacer') this.journal.ajouter(m.t, 'main', 'joueur', { geste: 'poser', objet: e.objet, x: e.vers.x, y: e.vers.y });
         else if (e.genre === 'presence') this.journal.ajouter(m.t, 'monde', 'joueur', { presence: e.la });
         else if (visibleAvant !== (e.vers !== null)) this.journal.ajouter(m.t, 'main', 'joueur', { geste: e.vers ? 'entre' : 'sort' });

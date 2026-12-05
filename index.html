@@ -48,6 +48,13 @@
     #voile.ouvert { opacity: 1; pointer-events: auto; }
     #panneau { position: fixed; z-index: 5; right: 0; top: 0; bottom: 0; width: min(92vw, 380px); padding: calc(14px + var(--haut)) calc(16px + var(--droite)) calc(16px + var(--bas)) 16px; background: #1b2e22; border-left: 1px solid var(--trait); overflow-y: auto; transform: translateX(105%); transition: transform .28s cubic-bezier(.2, .8, .2, 1); user-select: text; -webkit-user-select: text; }
     #panneau.ouvert { transform: none; }
+    #premieres { list-style: none; margin: 0; padding: 0; }
+    #premieres li { display: flex; gap: 10px; padding: 7px 0; border-bottom: 1px solid rgba(246, 239, 220, .1); font-size: 14.5px; font-weight: 700; }
+    #premieres li b { width: 18px; flex: none; opacity: .55; }
+    #premieres li.eu { color: #ffd76a; }
+    #premieres li.eu b { opacity: 1; }
+    #premieres small { display: block; font-weight: 500; font-size: 12.5px; opacity: .68; margin-top: 2px; line-height: 1.35; }
+    #buts { font: inherit; font-size: 11.5px; font-weight: 800; color: #ffd76a; padding: 2px 9px; border-radius: 99px; border: 1px solid rgba(255, 215, 106, .45); background: rgba(255, 215, 106, .1); cursor: pointer; margin-top: 6px; }
     #panneau h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .09em; opacity: .62; margin: 20px 0 8px; font-weight: 800; }
     #panneau h2:first-of-type { margin-top: 4px; }
     #panneau p { margin: 6px 0; }
@@ -103,6 +110,7 @@
     <div id="qui"></div>
     <div id="fait">…</div>
     <div id="humeurs"></div>
+    <button id="buts" aria-label="À vivre avec elles">★ 0 sur 9</button>
   </div></div>
 
   <div id="outils" class="couche">
@@ -124,6 +132,8 @@
   <aside id="panneau" aria-label="Carnet et réglages">
     <div class="entete"><strong id="titre">Müne</strong><button id="fermer" class="rond verre" aria-label="Fermer"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     <p id="moment" class="note"></p>
+    <h2 id="premieresTitre">À vivre avec elles</h2>
+    <ul id="premieres"></ul>
     <h2>Son âme</h2>
     <div id="ame"></div>
     <h2>Ce qu'elle ressent</h2>

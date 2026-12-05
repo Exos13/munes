@@ -392,3 +392,36 @@ L'écart relevé est dans `docs/ECART.md`.
 - **Écartés de ce lot** : objets nouveaux, garnir et couvrir, couper et lancer, démonstration,
   mots. Ils demandent du dessin et des lois du monde ; ils viennent au lot suivant.
 
+## 5 décembre 2026, 23 h — la balle et les premières fois
+
+Retour de Flo sur le cœur du jeu (21 h 16) : il ne reconnaît pas les deux Münes sans leur nom, n'a
+pas compris ce qu'était l'écho, et ne sait toujours pas quoi faire à part caresser et taper sur des
+choses. Pas de but. Il veut leur construire des choses, les voir jouer à la balle, se battre avec un
+bâton, de vrais moments de complicité.
+
+- **Une chose à partager avant tout : la balle.** Nouvel objet. Elle roule quand on la pousse.
+  Le joueur la lance en la lâchant d'un geste vif (entrée `lancer`), ou d'une pichenette.
+- **Ce qu'elles en font.** Voir rouler une chose peut les lancer à sa poursuite, selon leur entrain,
+  la présence de l'autre et leur lassitude. Arrivée dessus, elle tape dedans : vers l'autre Müne si
+  elle sait où elle est, vers la main si elle lui fait confiance, sinon droit devant. Si c'est la
+  main qui l'a lancée, elle peut la prendre et la rapporter, selon son goût de porter puis le plaisir
+  qu'elle y a pris. Rapporter et renvoyer s'encouragent d'une caresse.
+- **Elle rend la balle.** Si elle la tient et que la main s'approche à moins de deux cases et demie,
+  elle vient la poser devant la main, puis ne la reprend pas pendant vingt secondes. Sans cela, celle
+  qui aime porter gardait la balle et le jeu s'arrêtait.
+- **Ces conduites sont écrites, comme l'écho.** Ce qui lui appartient : y aller ou non, taper ou
+  rapporter, s'en lasser, y prendre goût.
+- **Des buts pour le joueur : les premières fois.** Neuf lignes, « À vivre avec elles », dans le
+  menu et sous une étoile de la fiche. Chacune dit comment s'y prendre et se coche quand la chose
+  arrive vraiment sous ses yeux. C'est la première forme du carnet des premières fois du cahier des
+  charges. Elles sont gardées par le navigateur et remises à zéro avec le départ « cœur du jeu ».
+- **Deux propriétés de perception** : `gesteMain` peut valoir « lancer » ; un objet vu porte `roule`.
+- **La balle ne ressemble pas à un fruit.** Première version : même raideur et même taille qu'un
+  fruit. Ses échecs à la manger se reportaient sur « manger un fruit » (réussite crue 0,34 au lieu de
+  0,96) et une Müne seule mourait presque de faim. La mémoire généralise par ressemblance : tout
+  nouvel objet doit être éloigné de ce qui se mange, ou la mémoire doit apprendre à séparer.
+- **Essayé puis retiré : l'affamée qui insiste** (plus d'essais comptés quand la faim monte, retour
+  forcé au buisson au-dessus de 0,8). Ajouté sur un mauvais diagnostic de la famine ci-dessus ; il
+  lui faisait secouer à mains nues au lieu d'aller chercher la branche, et cassait l'essai de l'outil.
+- **Reportés** : le bâton à deux, garnir le nid, construire. Flo les a demandés ; ils viennent ensuite.
+

@@ -107,6 +107,10 @@ export type EtatVivant = {
   autrePas?: number;
   fait?: Fait | null;
   echo?: Echo | null;
+  balle?: Balle | null;
+  balleVue?: number;
+  lache?: { objet: string; pas: number } | null;
+  autrePos?: Vec2 | null;
   mouilleAvant: number;
   besoinSansRemede: number;
   lasGeste: [string, { n: number; t: number }][];
@@ -150,6 +154,8 @@ export type Reglages = { vecteurs: boolean; curiosite: boolean; oscillateurs?: b
 type Fait = { recette: Recette; verbe: string; quoi: string; pas: number; encouragee: boolean };
 /** Le jeu d'écho : la main a frappé quelque chose, elle écoute, compte, puis répond d'autant de coups. */
 type Echo = { objet: string; entendus: number; dernier: number; faits: number; phase: 'ecoute' | 'repond'; prochain: number };
+/** Le jeu de balle : une chose roule, elle court après pour taper dedans, la passer à l'autre, ou la rapporter à la main. */
+type Balle = { objet: string; pas: number; mode: 'tape' | 'rapporte'; phase: 'court' | 'revient'; essais: number };
 type JeuMain = { quoi: 'observe' | 'avance' | 'tourne' | 'renifle' | 'regarde' | 'sautille'; fin: number; angle: number; sens: number };
 
 /** Nombre d'envies admises à se disputer l'espace de travail. */
@@ -171,7 +177,7 @@ const obstinee = (chance: number): number => 1 - (1 - chance) ** 3;
 /** Sorte de geste, pour la lassitude. Secouer le buisson n'est pas frapper pour le plaisir : se lasser du tambour ne doit pas l'empêcher de se nourrir. */
 const sorteDe = (r: Recette): string => (r.geste === 'aller' ? `aller:${r.genre}` : r.geste === 'frapper' && r.type === 'lieu' ? 'secouer' : r.geste);
 /** Un geste qu'une caresse peut encourager : pas le repos, pas la simple compagnie. */
-const actif = (r: Recette): boolean => (r.type !== 'main' || r.genre === 'echo') && r.type !== 'mune' && r.geste !== 'dormir' && r.geste !== 'attendre' && r.genre !== 'pres';
+const actif = (r: Recette): boolean => (r.type !== 'main' || r.genre === 'echo' || r.genre === 'rapporte') && r.type !== 'mune' && r.geste !== 'dormir' && r.geste !== 'attendre' && r.genre !== 'pres';
 const zone = (p: Vec2): number => Math.min(9, Math.max(0, Math.floor(p.x / 4))) + 10 * Math.min(6, Math.max(0, Math.floor(p.y / 4)));
 
 const NOMS: Partial<Record<Geste, [string, string]>> = {
@@ -267,9 +273,16 @@ export class CerveauVivant implements Cerveau {
   /** Elle a déjà croisé une autre Müne : l'instinct de se tenir près d'elle est éveillé. */
   private connaitAutre = false;
   private autrePas = -1000;
+  /** Où elle a vu l'autre Müne pour la dernière fois. */
+  private autrePos: Vec2 | null = null;
   /** Le dernier geste qu'elle vient d'achever : une caresse dans les secondes qui suivent l'encourage. */
   private fait: Fait | null = null;
   private echo: Echo | null = null;
+  private balle: Balle | null = null;
+  /** Dernier pas où elle a vu une chose rouler : une même course ne la tente qu'une fois. */
+  private balleVue = -1000;
+  /** La chose qu'elle vient de poser devant la main : elle la lui laisse un moment au lieu de la reprendre. */
+  private lache: { objet: string; pas: number } | null = null;
   private avecOsc: boolean;
   private avecEspace: boolean;
 
@@ -308,6 +321,10 @@ export class CerveauVivant implements Cerveau {
       this.autrePas = e.autrePas ?? -1000;
       this.fait = e.fait ?? null;
       this.echo = e.echo ?? null;
+      this.balle = e.balle ?? null;
+      this.balleVue = e.balleVue ?? -1000;
+      this.lache = e.lache ?? null;
+      this.autrePos = e.autrePos ?? null;
       this.mouilleAvant = e.mouilleAvant;
       this.besoinSansRemede = e.besoinSansRemede;
       this.lasGeste = new Map(e.lasGeste);
@@ -464,6 +481,7 @@ export class CerveauVivant implements Cerveau {
       }
       if (this.compte - this.autrePas > 300 && dist(autre.pos, ici) > 2) this.attirer(autre.pos, autre.id, 8, 'regarde l’autre', 'mune');
       this.autrePas = this.compte;
+      this.autrePos = { ...autre.pos };
     }
     // La main du joueur : sa façon de bouger fait ou défait la confiance.
     const main = p.acteurs.find((a) => a.genre === 'main');
@@ -513,8 +531,11 @@ export class CerveauVivant implements Cerveau {
     for (const o of p.objets) if (o.porteur === 'joueur') this.interets.set(o.id, { pas: this.compte, frappe: this.interets.get(o.id)?.frappe ?? false });
     if (this.compte % 600 === 0) for (const [id, it] of this.interets) if (this.compte - it.pas > 1800) this.interets.delete(id);
 
+    // Une chose roule : lancée par la main, poussée par l'autre, ou par elle-même. Court-elle après ?
+    this.tenterLaBalle();
+
     // Elle voit la main frapper une chose : elle compte les coups, pour y répondre peut-être.
-    if (p.gesteMain && !p.soi.endormie && this.objets.has(p.gesteMain.objet)) {
+    if (p.gesteMain?.geste === 'frapper' && !p.soi.endormie && this.objets.has(p.gesteMain.objet)) {
       // Ce que la main fait sonner devient intéressant. Seuls ses coups comptent : pas les bruits que la Müne fait elle-même près d'elle.
       this.interets.set(p.gesteMain.objet, { pas: this.compte, frappe: true });
       const ec = this.echo;
@@ -574,6 +595,117 @@ export class CerveauVivant implements Cerveau {
     }
     this.emotions.joie = borne(this.emotions.joie + 0.15);
     this.notes.push(`se sent encouragée : ${cible.verbe}${cible.quoi ? ` (${cible.quoi})` : ''}`);
+  }
+
+  /** Elle voit une chose rouler. Selon son entrain, sa lassitude et qui l'a lancée, elle décide d'y courir. Un tirage par course. */
+  private tenterLaBalle(): void {
+    const p = this.p!;
+    if (this.balle || p.soi.endormie || this.fuite || this.echo) return;
+    const lancee = p.gesteMain?.geste === 'lancer' ? p.gesteMain.objet : null;
+    let objet: string | null = lancee && this.objets.has(lancee) ? lancee : null;
+    if (!objet) for (const o of p.objets) if (o.roule && o.porteur === null && dist(o.pos, p.soi.pos) < 12) { objet = o.id; break; }
+    if (!objet) return;
+    const nouvelleCourse = this.compte - this.balleVue > 25 || lancee !== null;
+    this.balleVue = this.compte;
+    if (!nouvelleCourse) return;
+    const b = p.soi.besoins;
+    if (Math.max(b.faim, b.soif, b.sommeil, b.vessie, b.intestin, b.chaleur, b.securite) > 0.7) return;
+    const g = this.genome;
+    const lg = this.lasGeste.get('balle');
+    const las = lg ? lg.n * Math.exp(-(p.t - lg.t) / 600000) : 0;
+    const main = p.acteurs.find((a) => a.genre === 'main');
+    const deLaMain = lancee !== null && !!main && this.confiance >= 0.4;
+    // Une balle lancée par la main la tente plus longtemps que celle qu'elle pousse toute seule.
+    // Et l'autre à côté donne de l'entrain : on joue plus volontiers à deux.
+    const aDeux = this.autreProche() ? 0.15 : 0;
+    const envie = ((deLaMain ? 0.6 : 0.4) + aDeux + 0.4 * g.temperament.energie) * Math.exp(-(deLaMain ? 0.16 : 0.3) * las);
+    if (this.reel() > envie) return;
+    // La rapporter ? Selon son goût de porter, puis selon le plaisir qu'elle y a pris.
+    let mode: Balle['mode'] = 'tape';
+    if (deLaMain && this.confiance >= 0.6) {
+      const r = this.memoire.rappeler({ geste: 'poser', type: 'main', genre: 'rapporte' });
+      const gout = r.confiance < 0.2 ? 0.2 + 0.7 * g.pref.porter : 0.1 + 0.5 * g.pref.porter + 1.2 * r.agrement;
+      if (this.reel() < gout) mode = 'rapporte';
+    }
+    // Elle a vu la main la lâcher : la chose n'est plus tenue, même si ses yeux ne l'ont pas encore retrouvée.
+    const connue = this.objets.get(objet);
+    if (lancee && connue) { connue.porteur = null; if (main) connue.pos = { ...main.pos }; }
+    this.balle = { objet, pas: this.compte, mode, phase: 'court', essais: 0 };
+  }
+
+  /** Le jeu de balle, une fois lancée : courir, puis taper, passer à l'autre, ou rapporter à la main. */
+  private jouerBalle(): Decision | null {
+    const jb = this.balle;
+    if (!jb) return null;
+    const p = this.p!;
+    const ici = p.soi.pos;
+    const chose = this.objets.get(jb.objet);
+    if (!chose || p.soi.endormie || this.fuite || this.compte - jb.pas > 260 || (chose.porteur !== null && p.soi.porte?.id !== jb.objet)) {
+      this.balle = null;
+      return null;
+    }
+    if (this.envie) { this.conclure(true); this.envie = null; }
+    this.dernier = 'rien';
+    const nom = chose.genre === 'balle' ? 'la balle' : 'la chose';
+    const main = p.acteurs.find((a) => a.genre === 'main');
+    const lasser = (): void => {
+      const lg = this.lasGeste.get('balle');
+      this.lasGeste.set('balle', { n: (lg ? lg.n * Math.exp(-(p.t - lg.t) / 600000) : 0) + 0.4, t: p.t });
+      this.emotions.ennui = borne(this.emotions.ennui - 0.15);
+    };
+    const rien = new Array<number>(9).fill(0);
+    if (jb.phase === 'court') {
+      if (dist(chose.pos, ici) > 0.85) return this.aller(chose.pos, jb.objet, `court après ${nom}`, 1.6);
+      if (jb.mode === 'rapporte' && (main || this.mainAvant) && jb.essais < 4) {
+        jb.essais++;
+        if (p.soi.porte && p.soi.porte.id !== jb.objet) return this.rendre('poser', 'pose', { regard: jb.objet });
+        if (p.soi.porte?.id === jb.objet) { jb.phase = 'revient'; jb.pas = this.compte; return this.rendre('attendre', `attrape ${nom}`, { regard: 'joueur' }); }
+        return this.rendre('prendre', `attrape ${nom}`, { cible: jb.objet, regard: jb.objet });
+      }
+      // Taper dedans : vers l'autre si elle sait où elle est, vers la main si elle lui fait confiance, sinon droit devant.
+      const vue = this.autreProche();
+      const ami = vue?.pos ?? (this.autrePos && this.compte - this.autrePas < 200 ? this.autrePos : null);
+      const tir = this.reel();
+      const passe = !!ami && dist(ami, ici) > 2 && dist(ami, ici) < 13 && tir < 0.55;
+      const ou = main?.pos ?? (this.compte - this.mainPas < 300 ? this.mainAvant : null);
+      const renvoi = !passe && !!ou && this.confiance >= 0.6 && dist(ou, ici) > 2 && dist(ou, ici) < 13 && tir < 0.85;
+      const energie = this.genome.temperament.energie;
+      if (this.memoire.inscrire({ geste: 'frapper', type: 'objet', props: chose.props }, rien, 0.08 + 0.3 * energie, true, p.t)) {
+        this.notes.push(`découvre : taper dans ${nom} → elle roule, ça lui plaît`);
+      }
+      if (passe && this.memoire.inscrire({ geste: 'frapper', type: 'mune', genre: 'passe' }, rien, 0.1 + 0.2 * energie, true, p.t)) {
+        this.notes.push(`découvre : envoyer ${nom} à l’autre`);
+      }
+      if (renvoi && this.memoire.inscrire({ geste: 'frapper', type: 'main', genre: 'renvoi' }, rien, 0.1 + 0.2 * this.genome.pref.main, true, p.t)) {
+        this.notes.push(`découvre : renvoyer ${nom} vers la main`);
+      }
+      this.emotions.joie = borne(this.emotions.joie + 0.08);
+      lasser();
+      this.balle = null;
+      const vers = passe ? ami! : renvoi ? ou! : null;
+      return this.rendre('frapper', passe ? `passe ${nom}` : renvoi ? `te renvoie ${nom}` : `tape dans ${nom}`, { cible: jb.objet, regard: jb.objet, ...(vers ? { vers } : {}) });
+    }
+    // Elle la tient : elle la rapporte à la main, la pose devant elle, et lève les yeux.
+    if (p.soi.porte?.id !== jb.objet) { this.balle = null; return null; }
+    if (!main) {
+      // Elle ne voit plus la main : elle retourne là où elle l'a vue lancer. Si la main n'y est plus, elle pose la chose là.
+      const ou = this.mainAvant;
+      if (ou && dist(ou, ici) > 1.5) return this.aller(ou, null, `rapporte ${nom}`, 1.3);
+      this.balle = null;
+      return this.rendre('poser', 'pose', {});
+    }
+    if (dist(main.pos, ici) > 1.3) return this.aller(main.pos, 'joueur', `rapporte ${nom}`, 1.3);
+    const recette: Recette = { geste: 'poser', type: 'main', genre: 'rapporte' };
+    const g = this.genome;
+    const nouvelle = this.memoire.inscrire(recette, rien, 0.1 + 0.2 * g.pref.porter + 0.1 * g.pref.main, true, p.t);
+    this.notes.push(nouvelle ? `découvre : rapporter ${nom} à la main` : `rapporte ${nom} à la main`);
+    this.fait = { recette, verbe: `rapporte ${nom}`, quoi: '', pas: this.compte, encouragee: false };
+    this.emotions.joie = borne(this.emotions.joie + 0.12);
+    lasser();
+    this.lache = { objet: jb.objet, pas: this.compte };
+    this.balle = null;
+    this.attention = { vers: { ...main.pos }, regard: 'joueur', pas: this.compte + 1, duree: 16, raison: 'guette une réponse' };
+    return this.rendre('poser', `rapporte ${nom}`, { regard: 'joueur' });
   }
 
   /**
@@ -812,6 +944,9 @@ export class CerveauVivant implements Cerveau {
     if (this.son && this.compte - this.son.pas < 80) {
       faire({ geste: 'aller', type: 'rien', genre: 'bruit' }, 'un bruit', this.son.vers, 1.5, 30, { noms: ['va voir le bruit', 'cherche d’où vient le bruit'], verbe: 'va voir' });
     }
+    // Ce qu'elle vient de donner à la main, elle ne le reprend pas aussitôt.
+    const lache = this.lache;
+    if (lache && this.compte - lache.pas < 200) return liste.filter((e) => !(e.cible === lache.objet && e.recette.geste === 'prendre'));
     return liste;
   }
 
@@ -1249,6 +1384,19 @@ export class CerveauVivant implements Cerveau {
       this.reclame = null;
     }
 
+    const course = this.jouerBalle();
+    if (course) return course;
+    // Elle tient la balle et la main s'approche : elle vient la lui poser devant. C'est ainsi qu'on la lui redemande.
+    const tenue = p.soi.porte ? this.objets.get(p.soi.porte.id) : undefined;
+    const laMain = p.acteurs.find((a) => a.genre === 'main');
+    if (tenue?.genre === 'balle' && laMain && !p.soi.endormie && this.confiance >= 0.6 && dist(laMain.pos, ici) < 2.4) {
+      this.dernier = 'rien';
+      if (dist(laMain.pos, ici) > 1.3) return this.aller(laMain.pos, 'joueur', 'apporte la balle', 1.1);
+      if (this.envie) { this.conclure(true); this.envie = null; }
+      this.lache = { objet: p.soi.porte!.id, pas: this.compte };
+      this.attention = { vers: { ...laMain.pos }, regard: 'joueur', pas: this.compte + 1, duree: 16, raison: 'guette une réponse' };
+      return this.rendre('poser', 'te donne la balle', { regard: 'joueur' });
+    }
     const reponse = this.repondre();
     if (reponse) return reponse;
 
@@ -1347,6 +1495,11 @@ export class CerveauVivant implements Cerveau {
     const nom = e.noms[1];
     switch (g) {
       case 'frapper': {
+        // Ce qu'elle vient de frapper a filé : elle court après plutôt que de frapper dans le vide.
+        const visee = e.cible ? this.objets.get(e.cible) : undefined;
+        if (visee && e.recette.type === 'objet' && e.reussites > 0 && visee.porteur === null && dist(visee.pos, this.p!.soi.pos) > 1.05) {
+          return this.aller(visee.pos, e.cible!, 'court après', 1.4);
+        }
         const tempo = 4 + Math.round(this.genome.pref.aigu * 4);
         if (n % tempo === 0 && !(e.recette.type === 'lieu' && e.reussites > 0)) return this.rendre('frapper', nom, { cible: e.cible, regard: e.regard });
         return this.rendre('attendre', nom, { regard: e.regard });
@@ -1651,7 +1804,7 @@ export class CerveauVivant implements Cerveau {
       lieux: [...this.lieux.values()], objets: [...this.objets.entries()], traces: this.memoire.traces,
       envie: this.envie, emotions: this.emotions, fatigue: this.fatigue, dangers: this.dangers,
       familier: this.familier, allure: this.allure, notes: this.notes, projet: this.projet, son: this.son,
-      ignoreSon: this.ignoreSon, coupDOeil: this.coupDOeil, nouveautes: this.nouveautes, instruite: this.instruite, connaitAutre: this.connaitAutre, autrePas: this.autrePas, fait: this.fait, echo: this.echo,
+      ignoreSon: this.ignoreSon, coupDOeil: this.coupDOeil, nouveautes: this.nouveautes, instruite: this.instruite, connaitAutre: this.connaitAutre, autrePas: this.autrePas, fait: this.fait, echo: this.echo, balle: this.balle, balleVue: this.balleVue, lache: this.lache, autrePos: this.autrePos,
       mouilleAvant: this.mouilleAvant, besoinSansRemede: this.besoinSansRemede, lasGeste: [...this.lasGeste], route: this.route, cachettes: this.cachettes, fuite: this.fuite,
       confiance: this.confiance, eveil: this.eveil, mainAvant: this.mainAvant, mainPas: this.mainPas, interets: [...this.interets],
       attention: this.attention, attDernier: this.attDernier, allureCourante: this.allureCourante, balade: this.balade,

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fabriquer } from '../cerveau/fabrique';
 import { Simulation } from '../sim/simulation';
+import { distance } from '../sim/types';
 
 /**
  * La visite : ce que le joueur voit en dix minutes, en vitesse normale, sur une Müne qui a déjà vécu.
@@ -102,7 +103,8 @@ describe('La main lui prend ce qu’elle allait chercher', () => {
       mune.besoins.faim = Math.max(mune.besoins.faim, 0.8);
       s.pas();
       const d = s.dernieresDecisions.get('mune-1')!;
-      partie = d.geste === 'aller' && d.regard === fruit.id;
+      // Elle y va, et elle en est assez près pour voir la main le prendre : à plus de sept cases, elle ne verrait rien.
+      partie = d.geste === 'aller' && d.regard === fruit.id && distance(mune.pos, fruit.pos) < 5;
     }
     expect(partie).toBe(true);
     // La main vient sur le fruit et le prend, comme le fait un doigt posé dessus.
@@ -120,8 +122,11 @@ describe('La main lui prend ce qu’elle allait chercher', () => {
     expect(vues).toContain('te regarde faire');
     expect(vues).toContain('réclame');
     expect(vues.indexOf('te regarde faire')).toBeLessThan(5);
-    // On le lui rend, à deux cases d'elle.
-    s.jouer({ pas: s.monde.pas, genre: 'deplacer', objet: fruit.id, vers: { x: mune.pos.x + 2, y: mune.pos.y } });
+    // On le lui rend, à une case et demie d'elle.
+    // Devant elle, entre elle et la main : là où elle regarde.
+    const ecart = Math.max(0.1, distance(mune.pos, fruit.pos));
+    const devant = { x: mune.pos.x + ((fruit.pos.x - mune.pos.x) / ecart) * Math.min(1.5, ecart), y: mune.pos.y + ((fruit.pos.y - mune.pos.y) / ecart) * Math.min(1.5, ecart) };
+    s.jouer({ pas: s.monde.pas, genre: 'deplacer', objet: fruit.id, vers: devant });
     s.avancer(20);
     const notes = s.journal.exporter().filter((e) => e.genre === 'cerveau').map((e) => String(e.detail.note));
     const apres = (s.cerveau('mune-1') as unknown as { apercu(): { confiance: number } }).apercu().confiance;
