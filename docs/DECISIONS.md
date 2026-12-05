@@ -260,8 +260,17 @@ Discussion de conception, sans code. Flo s'est demandé si une Müne pilotée pa
 
 ### Encore ouvert
 
-- Quel modèle écrit les phrases du jour : local, comme décidé le 4 décembre, ou Sonnet pour des
-  phrases rares.
 - La parole de la demande d'aide dès J1d, ou la forme sans mots en attendant la voix de J2.
 - La troisième question de la porte du lot (« quelqu'un en face de toi ? »), proposée par Claude.
+
+### Choix de Flo, le même après-midi : Sonnet pour les phrases rares
+
+- **Les phrases rares du jour sont écrites par Sonnet**, via l'API ; Flo a prévu la clé. Premier
+  cas : la demande d'aide. Cela précise la décision du 4 décembre (« local pour dire et
+  comprendre ») : le local garde la parole fréquente, la comparaison à l'aveugle de J2 reste due.
+- Conséquences tirées par Claude, à confirmer : chaque appel est compté sous le plafond quotidien ;
+  au-delà, ou sans réseau, elle babille. La clé n'entre ni dans le dépôt ni dans la page publiée.
+
+Encore ouvert : où vit la clé (relais côté serveur, ou clé saisie dans la page pour les seuls
+essais de Flo), et le montant du plafond quotidien (proposition : 0,10 €).
 

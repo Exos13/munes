@@ -15,9 +15,16 @@ langue comme interprète du cerveau (et à l'œuvre la nuit), deux étapes ajout
   « un programme »), que couper et lancer ne corrigeraient pas.
 - **L'intention visible est du jeu d'acteur** : rien ne garantit que le dessin à facettes actuel
   suffise à faire lire un regard qui part avant le corps.
-- **La parole n'a aucun support dans le code** : pas de modèle de langue branché, et le choix du
-  modèle pour le jour reste ouvert. La demande d'aide sans mots est faisable tout de suite ; avec
-  des mots, non.
+- **La parole n'a aucun support dans le code** : pas de modèle de langue branché. Flo a choisi
+  Sonnet pour les phrases rares et a prévu la clé ; rien ne dit encore où la clé vivra, et une clé
+  mise dans la page publiée serait lisible par tous. La demande d'aide sans mots est faisable tout
+  de suite ; avec des mots, non.
+- **Le cerveau est loin d'être complet**, constat fait avec Flo, qui n'a pas encore l'impression
+  d'avoir quelqu'un : réseau liquide, oscillateurs, espace de travail et rêve ne sont pas commencés,
+  la mémoire n'a qu'un niveau vu dans le code, l'âme une douzaine de variables. Proposition de
+  Claude, sans réponse de Flo pour l'instant : fondre une première version de l'espace de travail
+  et des oscillateurs dans l'étape 1, pour que l'hésitation naisse du cerveau et non de deux
+  scores proches.
 - **Les preuves 3 et 5 ne sont pas servies par ce lot** : l'idée de l'outil vient tard (J1c), et la
   divergence demande deux Münes.
 - **Le buisson de J1c n'a toujours pas été joué par Flo**, et la demande d'aide s'appuie dessus.

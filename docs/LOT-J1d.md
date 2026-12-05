@@ -75,6 +75,9 @@ Décidé le 5 décembre, sur proposition de Claude acceptée par Flo.
 - **Conséquences des règles du dépôt** : il ne reçoit que ce que le cerveau perçoit et ressent,
   jamais l'état réel du monde (cloison) ; ce qu'il écrit est stocké dans la sauvegarde comme une
   entrée et jamais régénéré (déterminisme) ; interrupteur, et repli sur le babil seul.
+- **Les phrases rares du jour sont écrites par Sonnet**, choix de Flo du 5 décembre : la demande
+  d'aide d'abord. Rare veut dire comptée : chaque appel passe sous le plafond quotidien, et au-delà
+  elle babille. La parole fréquente reste au modèle local (décision du 4 décembre), à comparer à J2.
 - **Écarté pour l'instant par Flo** : l'essai à l'aveugle d'une Müne pilotée par Sonnet contre une
   Müne pilotée par le cerveau.
 
@@ -203,9 +206,9 @@ pendant la visite, sans panneau.
 - Garde-fou contre le coup involontaire au doigt, sans retirer le risque.
 - Quand la mort arrivera : définitive ou non.
 - Montant du plafond quotidien de dépense pour l'API (proposition : 0,10 €).
-- Quel modèle écrit les phrases du jour. La décision du 4 décembre dit : local pour dire et
-  comprendre, Sonnet pour la nuit, comparaison à l'aveugle à J2. Une demande d'aide est rare, donc
-  peu coûteuse par l'API ; un modèle local dans une page sur téléphone est lourd. À trancher par Flo.
+- Où vit la clé de l'API. Elle ne doit être ni dans le dépôt ni dans la page publiée, où n'importe
+  qui pourrait la lire. Deux voies : un petit relais côté serveur qui garde la clé et applique le
+  plafond, ou une clé saisie dans la page et gardée sur l'appareil, pour les essais de Flo seulement.
 - La parole de la demande d'aide dès ce lot, ou seulement la forme sans mots en attendant la voix de J2.
 - Ce que le joueur peut répondre à une demande, au-delà du geste (refuser, montrer au lieu de faire).
 - Si ce que dit la Müne revient dans son cerveau (s'entendre parler) ou reste un simple affichage.
