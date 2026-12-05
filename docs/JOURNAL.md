@@ -35,7 +35,8 @@ Demande de Flo : relire le cahier des charges, avancer, plus de possibilités. L
 - Encouragement : sur 6 parties, la note « se sent encouragée » apparaît 6 fois ; le geste
   encouragé est refait davantage dans 4 parties (2 → 6, 2 → 6, 5 → 7, 9 → 17), moins dans 2
   (23 → 6, 16 → 10).
-- Deux Münes, trois jours sans aide : faim au pire 0,45 ; une dizaine de fruits à terre.
+- Deux Münes, trois jours : faim relevée toutes les douze heures, 0,27 au plus ; onze fruits à terre
+  à la fin. Le pire entre deux relevés n'a pas été mesuré sur cette version.
 - Essai de visite (une Müne, inchangé) : il passe. Main posée, au repos 1 à 4 % ; seulement
   regardée, 10 à 30 % ; personne, 64 à 76 %.
 
