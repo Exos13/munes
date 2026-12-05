@@ -1,5 +1,41 @@
 # Journal d'avancement
 
+## 5 décembre 2026, 17 h — retour de Flo sur l'étape 1 : rien n'a changé à ses yeux
+
+Flo a joué dix minutes en vitesse normale. Ses mots : il ne se passe pas grand-chose ; elle a peur
+de sa main, donc le contact est difficile ; il a retiré un fruit, elle est allée prendre l'autre,
+pas loin ; il n'a pas vu de changement avec avant. **L'étape 1 n'a pas atteint son but.**
+
+### Ce que la mesure dit, après coup (`npx vite-node outils/visite.ts 1,2,5,6 20`)
+
+Dix minutes de visite sur une Müne de vingt heures, quatre âmes, sans la main, la main posée, la
+main qui la suit doucement :
+
+- **Elle est immobile 76 à 93 % du temps**, et « se repose » 20 à 65 %, avec ou sans la main.
+- 0 à 9 hésitations de deux à trois secondes, 0 ou 1 surprise : noyées dans le repos.
+- Avec une main lente, elle n'a jamais peur et vient près de la main en 1 à 8 minutes, pour 1 à 7 %
+  du temps seulement. La peur que Flo a vue n'est donc pas reproduite : soit son doigt arrive trop
+  vite pour elle, soit sa Müne gardée d'hier se méfiait déjà. Sans sa partie, je ne peux pas trancher.
+
+### Regard critique
+
+- **J'ai mesuré la mauvaise chose.** Vingt-quatre heures seule, jamais dix minutes de visite. Le
+  budget « repos 55 à 65 % » était même une cible de J1b : le défaut est voulu par construction.
+- **L'essai de la surprise ne correspond à rien en jeu** : il efface le fruit sans que rien ne le
+  prenne. En vrai elle voit la main le prendre, aucune attente n'est contredite, elle va ailleurs.
+- **Trois retours de Flo disent la même chose** (4 décembre deux fois, 5 décembre) et j'ai répondu
+  par des organes dont l'effet est rare. Ce qui manque est la densité de ce qui se voit et de ce
+  qu'il peut faire en dix minutes.
+
+### Proposé à Flo, en attente de sa réponse
+
+- Un essai de visite scripté, à passer avant de lui redonner la page, avec des seuils.
+- Dans l'ordre : sa présence la met en train (le repos se prend quand il n'est pas là) ; un premier
+  contact rapide avec un doigt calme ; une réaction à ce que la main fait devant elle.
+- Pas de nouvel organe tant que la visite ne passe pas.
+
+---
+
 ## 5 décembre 2026, après-midi — J1d étape 1 : espace de travail, oscillateurs, intention visible
 
 Flo a accepté de fondre une première version de l'espace de travail et des oscillateurs dans
