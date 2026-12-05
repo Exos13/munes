@@ -30,6 +30,9 @@ export const MODELES: Record<string, Proprietes> = {
   ecorce: p(0.6, 0.6, 0.7, 0.2, 0.5, 0.3, 0, 0, 0.5),
 };
 
+/** Un fruit tombé se garde deux heures. */
+const DUREE_FRUIT = 2 * PAS_PAR_HEURE;
+
 /** Montée de chaque besoin par pas, pour une jeune. Un bébé monte deux fois plus vite. */
 const MONTEE: Besoins = {
   faim: 1 / (6 * PAS_PAR_HEURE),
@@ -81,6 +84,8 @@ export class Monde {
   munes: Corps[] = [];
   /** Sons émis au pas précédent, entendus à ce pas. */
   sons: (Son & { pos: Vec2 })[] = [];
+  /** La chose que la main a frappée pendant ce pas. Ne dure qu'un pas : rien à sauvegarder. */
+  private coupMain: string | null = null;
   private sonsNouveaux: (Son & { pos: Vec2 })[] = [];
   main: Vec2 | null = null;
   visite: { arrivee: number; signe: number } | null = null;
@@ -178,7 +183,7 @@ export class Monde {
   ajouterObjet(genre: string, pos: Vec2): Objet {
     const modele = MODELES[genre];
     if (!modele) throw new Error(`Modèle d'objet inconnu : ${genre}`);
-    const o: Objet = { id: `${genre}-${this.prochainId++}`, genre, props: { ...modele }, pos: { ...pos }, contenu: 0, porteur: null };
+    const o: Objet = { id: `${genre}-${this.prochainId++}`, genre, props: { ...modele }, pos: { ...pos }, contenu: 0, porteur: null, ne: this.pas };
     this.objets.set(o.id, o);
     return o;
   }
@@ -254,6 +259,7 @@ export class Monde {
       lieux: this.lieux.filter((l) => voit(l.pos) || distance(l.pos, c.pos) <= l.rayon).map((l) => ({ ...l, pos: { ...l.pos } })),
       acteurs,
       sons,
+      ...(this.coupMain && acteurs.some((x) => x.genre === 'main') ? { gesteMain: { geste: 'frapper' as const, objet: this.coupMain } } : {}),
       lumiere: this.lumiere(),
       visite: this.visite ? { depuis: this.pas - this.visite.arrivee, signe: this.pas - this.visite.signe } : null,
     };
@@ -526,7 +532,7 @@ export class Monde {
     }
     if (e.genre === 'frapper') {
       const o = this.objets.get(e.objet);
-      if (o) this.emettre(o.pos, borner(0.3 + 0.7 * (1 - o.props.large) - 0.2 * o.contenu), o.props.resonant * (1 - 0.5 * o.contenu));
+      if (o) { this.emettre(o.pos, borner(0.3 + 0.7 * (1 - o.props.large) - 0.2 * o.contenu), o.props.resonant * (1 - 0.5 * o.contenu)); this.coupMain = o.id; }
       return;
     }
     const o = this.objets.get(e.objet);
@@ -543,11 +549,18 @@ export class Monde {
   cloreLePas(): void {
     this.sons = this.sonsNouveaux;
     this.sonsNouveaux = [];
+    this.coupMain = null;
     this.pas++;
     if (this.pas % 6000 === 0) {
       // Le buisson refait un fruit toutes les dix minutes, jusqu'à quatre.
       const buisson = this.lieux.find((l) => l.genre === 'buisson');
       if (buisson && (buisson.fruits ?? 0) < 4) buisson.fruits = (buisson.fruits ?? 0) + 1;
+    }
+    if (this.pas % 600 === 0) {
+      // Un fruit resté deux heures à terre pourrit et disparaît : la clairière ne se couvre pas de fruits.
+      for (const o of [...this.objets.values()]) {
+        if (o.genre === 'fruit' && o.porteur === null && this.pas - (o.ne ?? 0) > DUREE_FRUIT) this.objets.delete(o.id);
+      }
     }
   }
 }

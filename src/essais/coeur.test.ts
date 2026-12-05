@@ -1,0 +1,159 @@
+import { describe, expect, it } from 'vitest';
+import depart from '../donnees/coeur.json';
+import { fabriquer } from '../cerveau/fabrique';
+import { Simulation, type Sauvegarde } from '../sim/simulation';
+import { distance } from '../sim/types';
+
+/**
+ * Le cœur du jeu : la partie sur laquelle la page s'ouvre. Deux Münes d'âmes opposées, trois jours de vie,
+ * une main qu'elles connaissent. Ces essais disent ce que le joueur peut y faire, pas seulement ce qu'il voit.
+ */
+const ouvrir = (): Simulation => {
+  const d = structuredClone(depart.sauvegarde) as unknown as Sauvegarde;
+  const s = new Simulation(d.graine, fabriquer, d);
+  s.jouer({ pas: s.monde.pas, genre: 'horloge', heure: 17 });
+  s.jouer({ pas: s.monde.pas, genre: 'presence', la: true });
+  return s;
+};
+const confiance = (s: Simulation, id: string): number => (s.cerveau(id) as unknown as { apercu(): { confiance: number } }).apercu().confiance;
+const PASSIF = new Set(['se repose', 'reste au nid', 'dort', 'dort au nid', 'reste près de l’autre']);
+
+describe('Le départ « cœur du jeu »', () => {
+  it('s’ouvre sur deux Münes en bon état, qui font confiance à la main, dans une clairière qui n’est pas encombrée', () => {
+    const s = ouvrir();
+    expect(s.monde.munes.length).toBe(2);
+    for (const c of s.monde.munes) {
+      expect(confiance(s, c.id)).toBeGreaterThan(0.8);
+      expect(Math.max(c.besoins.faim, c.besoins.soif, c.besoins.sommeil)).toBeLessThan(0.7);
+      expect(c.endormie).toBe(false);
+    }
+    const fruits = [...s.monde.objets.values()].filter((o) => o.genre === 'fruit').length;
+    console.log(`CŒUR fruits à terre ${fruits} · taille ${(JSON.stringify(depart).length / 1024).toFixed(0)} ko`);
+    expect(fruits).toBeLessThan(15);
+    expect(JSON.stringify(depart).length).toBeLessThan(700_000);
+  });
+
+  it('dix minutes, la main qui va de l’une à l’autre : aucune ne reste posée, et elles ne font pas la même chose', () => {
+    const s = ouvrir();
+    const temps = s.monde.munes.map(() => new Map<string, number>());
+    for (let i = 0; i < 6000; i++) {
+      // La main se tient à deux cases de l'une, puis de l'autre, deux minutes et demie chacune.
+      if (i % 20 === 0) {
+        const cible = s.monde.munes[Math.floor(i / 1500) % 2]!;
+        const main = s.monde.main ?? { x: cible.pos.x + 4, y: cible.pos.y };
+        const d = Math.max(0.01, distance(cible.pos, main));
+        const vise = { x: cible.pos.x + ((main.x - cible.pos.x) / d) * 2, y: cible.pos.y + ((main.y - cible.pos.y) / d) * 2 };
+        s.jouer({ pas: s.monde.pas, genre: 'main', vers: { x: main.x + (vise.x - main.x) * 0.3, y: main.y + (vise.y - main.y) * 0.3 } });
+      }
+      s.pas();
+      s.monde.munes.forEach((c, k) => { const r = s.dernieresDecisions.get(c.id)!.raison; temps[k]!.set(r, (temps[k]!.get(r) ?? 0) + 1); });
+    }
+    const repos = temps.map((t) => [...t].reduce((n, [r, v]) => n + (PASSIF.has(r) ? v : 0), 0) / 6000);
+    let ecart = 0;
+    for (const r of new Set([...temps[0]!.keys(), ...temps[1]!.keys()])) ecart += Math.abs((temps[0]!.get(r) ?? 0) - (temps[1]!.get(r) ?? 0)) / 12000;
+    const plus = temps.map((t) => [...t].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([r, n]) => `${r} ${Math.round(100 * n / 6000)} %`).join(', '));
+    console.log(`CŒUR visite · au repos ${repos.map((r) => `${Math.round(100 * r)} %`).join(' et ')} · temps passé autrement ${Math.round(100 * ecart)} % · ${plus.join(' | ')}`);
+    for (const r of repos) expect(r).toBeLessThan(0.35);
+    // Deux âmes, deux conduites : au moins un cinquième du temps, elles ne font pas la même chose.
+    expect(ecart).toBeGreaterThan(0.2);
+  });
+});
+
+describe('Le jeu d’écho', () => {
+  it('la main frappe trois coups sur une chose : elle écoute, vient, et répond de trois coups', () => {
+    let reponses = 0, justes = 0;
+    for (const id of ['mune-1', 'mune-2']) {
+      for (let essai = 0; essai < 3; essai++) {
+        const s = ouvrir();
+        s.avancer(300 + 900 * essai);
+        const c = s.monde.munes.find((m) => m.id === id)!;
+        const autre = s.monde.munes.find((m) => m.id !== id)!;
+        // Le joueur apporte près d'elle une chose qui sonne, la pose, et la frappe trois fois.
+        const chose = [...s.monde.objets.values()].filter((o) => o.props.resonant >= 0.3 && o.porteur === null && distance(o.pos, autre.pos) > 3)
+          .sort((a, b) => distance(a.pos, c.pos) - distance(b.pos, c.pos))[0]!;
+        const pres = { x: c.pos.x + 1.3, y: c.pos.y };
+        s.jouer({ pas: s.monde.pas, genre: 'main', vers: chose.pos });
+        s.jouer({ pas: s.monde.pas, genre: 'saisir', objet: chose.id });
+        s.jouer({ pas: s.monde.pas + 1, genre: 'main', vers: pres });
+        s.jouer({ pas: s.monde.pas + 1, genre: 'deplacer', objet: chose.id, vers: pres });
+        for (const k of [30, 34, 38]) s.jouer({ pas: s.monde.pas + k, genre: 'frapper', objet: chose.id });
+        let coups = 0, ecoute = false;
+        for (let i = 0; i < 400; i++) {
+          s.pas();
+          const d = s.dernieresDecisions.get(id)!;
+          if (d.raison === 'écoute') ecoute = true;
+          if (d.raison === 'répond' && d.geste === 'frapper') coups++;
+        }
+        if (coups > 0) { reponses++; if (coups === 3 && ecoute) justes++; }
+      }
+    }
+    console.log(`ÉCHO réponses ${reponses} sur 6 · justes (trois coups pour trois) ${justes}`);
+    // Elle n'est pas un automate : elle peut ne pas répondre. Mais quand elle répond, le compte y est.
+    expect(reponses).toBeGreaterThanOrEqual(3);
+    expect(justes).toBe(reponses);
+  });
+});
+
+describe('Encourager', () => {
+  it('une caresse pendant un geste : elle comprend lequel, et le plus souvent elle le refait davantage dans les dix minutes qui suivent', () => {
+    const GESTES = ['frappe', 'prend', 'touche', 'pose'];
+    const mesurer = (id: string, decalage: number, geste: string | null): { avant: Map<string, number>; apres: number; notes: number } => {
+      const s = ouvrir();
+      s.avancer(decalage);
+      const c = s.monde.munes.find((m) => m.id === id)!;
+      const avant = new Map<string, number>();
+      let notes = 0, apres = 0, prec = '', caresse = 0;
+      for (let i = 0; i < 12000; i++) {
+        // La main se tient à trois cases d'elle, sans rien faire d'autre.
+        if (i % 50 === 0) s.jouer({ pas: s.monde.pas, genre: 'main', vers: { x: Math.min(37, c.pos.x + 3), y: c.pos.y } });
+        if (caresse > 0 && i % 8 === 0) { s.jouer({ pas: s.monde.pas, genre: 'caresser', mune: id }); caresse--; }
+        s.pas();
+        const d = s.dernieresDecisions.get(id)!;
+        if (d.raison !== prec) {
+          if (GESTES.includes(d.raison)) {
+            if (i < 6000) avant.set(d.raison, (avant.get(d.raison) ?? 0) + 1);
+            else if (d.raison === geste) apres++;
+            if (d.raison === geste && i < 6000) caresse = 4;
+          }
+          prec = d.raison;
+        }
+        for (const n of d.notes ?? []) if (n.startsWith('se sent encouragée')) notes++;
+      }
+      return { avant, apres, notes };
+    };
+    let mieux = 0, comprises = 0, parties = 0;
+    for (const id of ['mune-1', 'mune-2']) {
+      for (const decalage of [0, 700, 1400]) {
+        // Un geste qu'elle fait d'elle-même sans en être déjà rassasiée : le deuxième en fréquence, à défaut le premier.
+        const tri = [...mesurer(id, decalage, null).avant].sort((a, b) => b[1] - a[1]);
+        const geste = (tri[1] ?? tri[0])?.[0];
+        if (!geste) continue;
+        const essai = mesurer(id, decalage, geste);
+        // Le témoin compte le même geste sans que personne ne le caresse.
+        const compte = mesurerSans(id, decalage, geste);
+        parties++;
+        if (essai.apres > compte) mieux++;
+        if (essai.notes > 0) comprises++;
+        console.log(`ENCOURAGER ${id} +${decalage} « ${geste} » : ${compte} fois sans caresse, ${essai.apres} fois après avoir été encouragée · compris ${essai.notes}`);
+      }
+    }
+    console.log(`ENCOURAGER refait davantage dans ${mieux} parties sur ${parties} · comprises ${comprises}`);
+    expect(comprises).toBeGreaterThanOrEqual(parties - 1);
+    // Un geste déjà fait sans arrêt ne peut guère l'être plus : on demande quatre parties sur six.
+    expect(mieux).toBeGreaterThanOrEqual(4);
+
+    function mesurerSans(id: string, decalage: number, geste: string): number {
+      const s = ouvrir();
+      s.avancer(decalage);
+      const c = s.monde.munes.find((m) => m.id === id)!;
+      let n = 0, prec = '';
+      for (let i = 0; i < 12000; i++) {
+        if (i % 50 === 0) s.jouer({ pas: s.monde.pas, genre: 'main', vers: { x: Math.min(37, c.pos.x + 3), y: c.pos.y } });
+        s.pas();
+        const r = s.dernieresDecisions.get(id)!.raison;
+        if (r !== prec) { if (i >= 6000 && r === geste) n++; prec = r; }
+      }
+      return n;
+    }
+  });
+});

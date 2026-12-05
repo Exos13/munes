@@ -17,6 +17,8 @@ export type Objet = {
   contenu: number;
   /** Identifiant de la Müne qui le porte, « joueur », ou null. */
   porteur: string | null;
+  /** Pas où il est apparu. Un fruit resté à terre finit par pourrir. */
+  ne?: number;
 };
 
 export type GenreLieu = 'source' | 'bassin' | 'eauProfonde' | 'nid' | 'buisson';
@@ -132,6 +134,8 @@ export type Perception = {
   objets: ObjetVu[];
   lieux: Lieu[];
   acteurs: { id: string; genre: 'mune' | 'main'; pos: Vec2 }[];
+  /** Ce que la main vient de faire sous ses yeux, à ce pas : elle a frappé une chose. Absent si elle ne perçoit pas la main. */
+  gesteMain?: { geste: 'frapper'; objet: string };
   sons: Son[];
   /** Lumière du jour, de 0 (nuit) à 1 (plein jour). */
   lumiere: number;

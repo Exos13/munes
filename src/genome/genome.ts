@@ -83,3 +83,12 @@ export const lectureAstrale = (g: Genome): { constellation: string; bagages: str
   else if (t.persistance > 0.28 && t.temperature > 0.15) defi = 's’obstiner sans savoir choisir';
   return { constellation: NOMS[tri[0]![0]]![0], bagages, defi };
 };
+
+/** Un nom pour la reconnaître : deux ou trois syllabes tirées de son âme. Pure lecture du génome, comme le thème. */
+export const nomDe = (graine: number): string => {
+  const t = new Tirage((graine ^ 0x5eed) >>> 0);
+  const debut = ['Ou', 'Mi', 'Lo', 'Né', 'Ta', 'Si', 'Yu', 'Bo', 'É', 'Ka', 'Pim', 'Ro', 'Lu', 'Fa', 'Zo', 'Na'];
+  const milieu = ['', '', 'li', 'mo', 'ra', 'né', 'lou', 'bi'];
+  const fin = ['na', 'ne', 'ko', 'mi', 'la', 'ri', 'sha', 'ta', 'lle', 'ou', 'pa', 'no'];
+  return debut[t.indice(debut.length)]! + milieu[t.indice(milieu.length)]! + fin[t.indice(fin.length)]!;
+};

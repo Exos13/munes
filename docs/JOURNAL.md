@@ -1,5 +1,96 @@
 # Journal d'avancement
 
+## 5 décembre 2026, nuit — le cœur du jeu : deux Münes, l'écho, l'encouragement
+
+Demande de Flo : relire le cahier des charges, avancer, plus de possibilités. L'écart est dans
+`docs/ECART.md`, les choix dans `docs/DECISIONS.md` (même date). Une seule discussion code désormais.
+
+### Fait
+
+- Départ « cœur du jeu » : `outils/coeur.ts` fabrique `src/donnees/coeur.json` (184 ko) : Yurasha
+  (âme 2718, hardie, aime le bruit, indifférente à la main) et Nélle (âme 2, timide, aime porter,
+  cherche la main), trois jours de vie, six visites, 155 notes de carnet. La page s'ouvre dessus.
+- Page : plusieurs Münes, nom tiré de l'âme, choix de celle qu'on suit (la toucher ou toucher son
+  nom), carnet et fiche par Müne, fil préfixé du nom, bouton « Cœur du jeu » dans le menu.
+- Cerveau : compagnie d'une autre Müne (instinct éveillé à la première rencontre) ; encouragement
+  par la caresse (`Memoire.encourager`, supplément borné à 0,25) ; jeu d'écho (`repondre`).
+- Monde : perception `gesteMain` (elle voit la main frapper une chose) ; les fruits pourrissent
+  après deux heures à terre.
+- Essais : `src/essais/coeur.test.ts` (quatre essais). 50 essais passent, en neuf minutes.
+- Outils : `outils/coeur.ts`, `outils/deux.ts`, `outils/visite-coeur.ts`.
+- Recherche : ce qui a marché et raté dans Creatures et Black & White (voir plus bas).
+
+### Mesures
+
+| Sur le départ « cœur du jeu », dix minutes | Yurasha | Nélle |
+| --- | --- | --- |
+| Main qui va de l'une à l'autre : au repos | 0 % | 0 % |
+| Main posée près de Yurasha : au repos | 0 % | 0 % |
+| Personne : au repos | 20 % | 38 % |
+| Main qui suit : ce qu'elles font surtout | sautille 15 %, tourne autour 15 %, te regarde 12 %, frappe 11 % | sautille 24 %, tourne autour 22 %, renifle 16 %, te regarde 12 % |
+| Temps passé à faire autre chose que l'autre | 29 à 34 % | |
+
+- Écho : trois coups de la main sur une chose posée près d'elle. Elle répond 5 fois sur 6, et les
+  5 fois par trois coups. Dans la page, au doigt : deux essais, « 1 coup pour 1 » puis « 3 pour 3 ».
+- Encouragement : sur 6 parties, la note « se sent encouragée » apparaît 6 fois ; le geste
+  encouragé est refait davantage dans 4 parties (2 → 6, 2 → 6, 5 → 7, 9 → 17), moins dans 2
+  (23 → 6, 16 → 10).
+- Deux Münes, trois jours sans aide : faim au pire 0,45 ; une dizaine de fruits à terre.
+- Essai de visite (une Müne, inchangé) : il passe. Main posée, au repos 1 à 4 % ; seulement
+  regardée, 10 à 30 % ; personne, 64 à 76 %.
+
+### Trouvé et corrigé en chemin
+
+- **Elles frappaient la moitié du temps quand la main les suivait** (54 % et 47 %). Cause : tout
+  bruit entendu près de la main marquait la chose comme « montrée par la main », y compris les
+  bruits que la Müne faisait elle-même. L'intérêt se rallumait à chaque coup et passait outre la
+  lassitude. Seuls les vrais coups de la main comptent maintenant : 11 % et 3 %.
+- **280 fruits à terre après trois jours** : rien ne les faisait disparaître.
+- **Première version de l'encouragement sans borne** : après six visites où la main caressait sans
+  choisir, Yurasha frappait 73 % du temps. C'est le défaut de Creatures 2. Le supplément est borné
+  et s'éteint.
+- **Écho par le son seul** : elle comptait mal et répondait aux coups de l'autre Müne.
+
+### Ce que disent les jeux de référence
+
+- Creatures : au début, la main ne sait que chatouiller ou taper ; c'est ce qui fait apprendre. Le
+  Norn n'est pas obligé d'obéir. Creatures 2 a souffert d'un excès de signaux de récompense : les
+  Norns faisaient des choses inutiles au lieu de manger et dormir.
+- Black & White : apprendre par l'exemple, la pratique et le renforcement. Reproche fréquent des
+  joueurs : on ne sait pas ce qu'on est en train de récompenser.
+- Ce qu'on en tire ici : dire ce qui a été encouragé (fait) ; borner l'encouragement (fait) ;
+  l'apprentissage par l'exemple reste à faire (démonstration, imitation).
+
+### Regard critique
+
+1. **Près de la main, elles font presque la même chose.** Sautiller, tourner autour, renifler,
+   regarder : 60 à 75 % du temps pour les deux. C'est la suite tirée au sort de « la visite ». Deux
+   âmes opposées ne se distinguent là que par les proportions. Un jeune animal apporterait un objet,
+   provoquerait, se lasserait.
+2. **L'encouragement n'est pas prouvé.** Quatre parties sur six, c'est le seuil de l'essai, et les
+   comptes varient beaucoup d'une partie à l'autre. Sur un geste déjà fréquent, l'effet est nul ou
+   inverse. Il faut le juger sur plusieurs visites, pas sur dix minutes.
+3. **L'écho est une conduite écrite, pas apprise.** Elle compte juste parce que le compte est
+   programmé. Ce qui lui appartient : y jouer ou non, et y prendre goût. Au doigt, le premier essai
+   n'a compté qu'un coup sur trois : cause non cherchée.
+4. **Les deux Münes s'ignorent presque.** Elles dorment au même nid et se regardent quand elles se
+   retrouvent. Aucun jeu à deux, aucune imitation, aucune dispute pour un fruit.
+5. **Celle dont la main est loin ne vient pas.** Elle sait que le joueur est là, elle s'active,
+   mais elle ne cherche pas la main à plus de six cases.
+6. **Le monde n'a pas grandi.** Six sortes d'objets, les mêmes gestes. Yurasha, seule, retombe en
+   deux minutes sur « rien ne lui dit » : toutes ses envies sont négatives. C'est la pauvreté du
+   monde, pas un réglage.
+7. **La confiance est à 1,00 dès le premier jour** pour deux âmes opposées. Trop rapide, déjà noté.
+8. **Le départ n'est pas rejoué par un essai** : le refaire prend cinq minutes. L'essai vérifie le
+   fichier livré, pas qu'il sort bien du script.
+9. **Aucune porte passée.** Rien n'a été mesuré sur un vrai téléphone avec deux Münes.
+
+### Prochaine tâche
+
+Attendre l'avis de Flo sur cette page. Puis, dans l'ordre de `docs/ECART.md` : objets nouveaux avec
+un usage à découvrir, garnir et couvrir ; carnet des premières fois ; puis le lot J1d (demande
+d'aide, couper et lancer, blessure, soin, imitation).
+
 ## 5 décembre 2026, soir — la visite : présence, contact, réaction à la main
 
 Flo a dit oui à la proposition de 17 h. Choix de conception dans `docs/DECISIONS.md` (« la visite d'abord »).

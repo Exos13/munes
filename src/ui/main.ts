@@ -1,9 +1,10 @@
 import { fabriquer } from '../cerveau/fabrique';
 import type { CerveauVivant } from '../cerveau/vivant/vivant';
-import { lectureAstrale, tirerGenome } from '../genome/genome';
+import coeur from '../donnees/coeur.json';
+import { lectureAstrale, nomDe, tirerGenome } from '../genome/genome';
 import { PAS_MS } from '../sim/monde';
 import { Simulation, type Sauvegarde } from '../sim/simulation';
-import { BESOINS, EMOTIONS, distance, type Besoin, type Emotion, type Vec2 } from '../sim/types';
+import { BESOINS, EMOTIONS, distance, type Besoin, type Corps, type Emotion, type Vec2 } from '../sim/types';
 import { dessinerMain, dessinerMune, dessinerObjet, dessinerOnde, nouvelleVue, TAILLE, type Lueur, type Scene, type Vue } from './acteurs';
 import {
   APLAT, batirDecor, dessinerBuisson, dessinerElement, dessinerNid, dessinerSol, dessinerSource, dessinerTaches,
@@ -69,12 +70,25 @@ const avant = new Map<string, Vec2>();
 const secousses = new Map<string, number>();
 type Onde = { pos: Vec2; ne: number; hauteur: number; voix: boolean };
 let ondes: Onde[] = [];
-type Note = { t: number; heure: number; texte: string };
+type Note = { t: number; heure: number; texte: string; qui: string };
 let carnet: Note[] = [];
 let silencieux = false;
 let aideVue = false;
 /** Essai à l'aveugle : le cerveau est tiré au sort et tout ce qui le trahirait est masqué. */
 let aveugle = false;
+/** La Müne que la vue suit et dont la fiche parle. Toucher une Müne, ou son nom, la choisit. */
+let choisie = 0;
+const laMune = (): Corps | undefined => sim.monde.munes[choisie] ?? sim.monde.munes[0];
+const nomDeMune = (id: string): string => {
+  const ame = sim.ames.get(id);
+  return ame === undefined || !sim.cerveau(id)?.genre.startsWith('vivant') ? 'Müne' : nomDe(ame);
+};
+const choisir = (i: number): void => {
+  if (!sim.monde.munes[i]) return;
+  choisie = i;
+  suivre = true;
+  derniereFiche = 0;
+};
 
 let mainPos: Vec2 | null = null;
 let mainEnvoyee: Vec2 | null = null;
@@ -96,6 +110,7 @@ type Coeur = { x: number; y: number; ne: number; d: number };
 let coeurs: Coeur[] = [];
 let dernierCoeur = 0;
 let derniereLigne = 0;
+let derniereFiche = 0;
 
 const installer = (s: Simulation): void => {
   sim = s;
@@ -104,20 +119,21 @@ const installer = (s: Simulation): void => {
   avant.clear();
   ondes = [];
   carnet = [];
-  for (const e of sim.journal.exporter()) if (e.genre === 'cerveau') carnet.push({ t: e.t, heure: (sim.monde.heure0 + e.t / 3600000) % 24, texte: String(e.detail.note) });
+  choisie = 0;
+  for (const e of sim.journal.exporter()) if (e.genre === 'cerveau') carnet.push({ t: e.t, heure: (sim.monde.heure0 + e.t / 3600000) % 24, texte: String(e.detail.note), qui: e.auteur });
   $('fil').innerHTML = '';
-  if (!aideVue) afficherNote('Elle ne te connaît pas encore. Pose ta main près d’elle et laisse-la : elle s’y fait. Les fruits sont dans le buisson : tapote-le pour en faire tomber, tends-lui en un.');
+  if (!aideVue && sim.monde.munes.length === 1) afficherNote('Elle ne te connaît pas encore. Pose ta main près d’elle et laisse-la : elle s’y fait. Les fruits sont dans le buisson : tapote-le pour en faire tomber, tends-lui en un.');
   aideVue = true;
   const m = sim.monde.munes[0];
   if (m) { cam.x = m.pos.x; cam.y = m.pos.y; }
-  genreCerveau = sim.cerveau('mune-1')?.genre.startsWith('vivant') ? 'vivant' : 'temoin';
+  genreCerveau = sim.cerveau(m?.id ?? 'mune-1')?.genre.startsWith('vivant') ? 'vivant' : 'temoin';
   $('temoin').textContent = genreCerveau === 'vivant' ? 'Cerveau témoin' : 'Cerveau vivant';
 };
 
 // ───────────────────────── Un pas de simulation ─────────────────────────
 
 const signeDe = (note: string): string =>
-  note.includes('ça lui plaît') || note.startsWith('n’a plus peur') || note.startsWith('ne craint plus') ? '♥'
+  note.includes('ça lui plaît') || note.startsWith('se sent encouragée') || note.startsWith('n’a plus peur') || note.startsWith('ne craint plus') ? '♥'
     : note.includes('n’y arrive pas') || note.startsWith('se ravise') ? '?' : '!';
 
 /** Ce qui mérite d'être dit au joueur : les vraies découvertes et ce qui touche à la relation. */
@@ -167,11 +183,11 @@ const unPas = (maintenant: number): void => {
     }
     if (d.notes) {
       for (const texte of d.notes) {
-        carnet.push({ t: m.t, heure: m.heure(), texte });
+        carnet.push({ t: m.t, heure: m.heure(), texte, qui: c.id });
         if (silencieux || aveugle || !digne(texte)) continue;
         if (v) v.bulle = { signe: signeDe(texte), jusqua: maintenant + 2400 };
         // Pas de rafale : une ligne toutes les trois secondes au plus, sauf pour ce qui touche à la main.
-        if (maintenant - derniereLigne > 3000 || texte.includes('main')) { derniereLigne = maintenant; afficherNote(texte); }
+        if (maintenant - derniereLigne > 3000 || texte.includes('main')) { derniereLigne = maintenant; afficherNote(m.munes.length > 1 ? `${nomDeMune(c.id)} ${texte}` : texte); }
       }
     }
   }
@@ -197,7 +213,7 @@ const lucioles = Array.from({ length: 22 }, (_, i) => ({ x: h2(i, 1, 90) * 40, y
 const dessiner = (maintenant: number, alpha: number): void => {
   const m = sim.monde;
   const lum = m.lumiere();
-  const mune = m.munes[0];
+  const mune = laMune();
 
   // Position affichée : entre le pas d'avant et le pas présent.
   const affiche = new Map<string, Vec2>();
@@ -359,11 +375,16 @@ const hhmm = (h: number): string => `${String(Math.floor(h)).padStart(2, '0')} h
 let panneauOuvert = false;
 
 const fiche = (): void => {
-  const m = sim.monde.munes[0];
+  const m = laMune();
   if (!m) return;
   const d = sim.dernieresDecisions.get(m.id);
   const ame = sim.ames.get(m.id);
   const lecture = ame !== undefined && genreCerveau === 'vivant' ? lectureAstrale(tirerGenome(ame)) : null;
+  const plusieurs = sim.monde.munes.length > 1;
+  const nom = aveugle ? 'Müne' : nomDeMune(m.id);
+  if ($('nomTexte').textContent !== nom) $('nomTexte').textContent = nom;
+  const puces = plusieurs ? sim.monde.munes.map((c, i) => `<button data-i="${i}" class="${i === choisie ? 'la' : ''}">${nomDeMune(c.id)}</button>`).join('') : '';
+  if ($('qui').innerHTML !== puces) $('qui').innerHTML = puces;
   $('astre').textContent = aveugle ? 'cerveau caché' : lecture ? `née sous ${lecture.constellation}` : 'cerveau témoin';
   const conf = d?.confiance;
   const lien = conf === undefined || aveugle ? '' : conf < 0.35 ? 'Elle se méfie de toi' : conf < 0.6 ? 'Elle te tolère' : conf < 0.85 ? 'Elle te fait confiance' : 'Apprivoisée';
@@ -380,7 +401,7 @@ const fiche = (): void => {
   $('suivre').style.display = suivre ? 'none' : '';
   if (!panneauOuvert) return;
 
-  $('titre').textContent = aveugle ? 'Müne' : lecture ? `Müne, née sous ${lecture.constellation}` : 'Müne';
+  $('titre').textContent = aveugle ? 'Müne' : lecture ? `${nom}, née sous ${lecture.constellation}` : 'Müne';
   $('ame').innerHTML = aveugle
     ? '<p>Essai à l’aveugle. Regarde-la vivre, joue avec elle, puis dis lequel des deux cerveaux tu crois voir : celui qui apprend, ou le témoin à seuils.</p><p><button class="bouton fort" id="reveler" style="width:100%">Révéler le cerveau</button></p>'
     : lecture
@@ -395,8 +416,8 @@ const fiche = (): void => {
   $('moment').textContent = aveugle ? '' : `En ce moment : ${d?.raison ?? '…'}${DIT[cause] ? `, ${DIT[cause]}` : ''}.`;
   const cerveau = sim.cerveau(m.id) as Partial<CerveauVivant> | undefined;
   const a = cerveau?.apercu?.();
-  $('bilan').textContent = a ? `${a.souvenirs} souvenirs de gestes · ${a.peurs} endroit${a.peurs > 1 ? 's' : ''} qu’elle évite · ${carnet.length} découvertes notées.` : 'Rien à noter : ce cerveau n’apprend pas.';
-  $('carnet').innerHTML = carnet.slice(-40).reverse().map((n) => `<li><time>${hhmm(n.heure)}</time>${n.texte.replace(/</g, '&lt;')}</li>`).join('');
+  $('bilan').textContent = a ? `${a.souvenirs} souvenirs de gestes · ${a.peurs} endroit${a.peurs > 1 ? 's' : ''} qu’elle évite · ${carnet.filter((n) => n.qui === m.id).length} découvertes notées.` : 'Rien à noter : ce cerveau n’apprend pas.';
+  $('carnet').innerHTML = carnet.filter((n) => n.qui === m.id).slice(-40).reverse().map((n) => `<li><time>${hhmm(n.heure)}</time>${n.texte.replace(/</g, '&lt;')}</li>`).join('');
   $('technique').textContent = `Temps vécu : ${(sim.monde.t / 3600000).toFixed(1)} h · graine ${sim.graine} · âme ${ame ?? '—'} · journal ${sim.journal.taille()} entrées.`;
 };
 
@@ -417,6 +438,10 @@ $('vitesse').addEventListener('click', () => {
   $('vitesse').classList.toggle('actif', vitesse !== 1);
 });
 $('suivre').addEventListener('click', () => { suivre = true; });
+$('qui').addEventListener('click', (e) => {
+  const i = (e.target as HTMLElement).dataset?.i;
+  if (i !== undefined) choisir(Number(i));
+});
 $('zoom').addEventListener('click', () => {
   niveau = niveau < 0 ? 0 : (niveau + 1) % 3;
   zoomCible = echelle(niveau);
@@ -480,6 +505,21 @@ $('aveugle').addEventListener('click', () => {
   message('Un cerveau a été tiré au sort. Les notes, les humeurs et les jauges sont masquées.');
   ouvrir(false);
 });
+/**
+ * Le cœur du jeu : deux Münes d'âmes opposées qui ont déjà vécu trois jours et connaissent la main.
+ * La partie est fabriquée d'avance par outils/coeur.ts. Celle qu'on quitte est mise de côté, jamais perdue.
+ */
+const ouvrirLeCoeur = (): void => {
+  aveugle = false;
+  document.body.classList.remove('aveugle');
+  try { const brut = localStorage.getItem(CLE); if (brut && !brut.includes('"mune-2"')) localStorage.setItem(`${CLE}-seule`, brut); } catch { /* pas de stockage */ }
+  const depart = structuredClone(coeur.sauvegarde) as unknown as Sauvegarde;
+  installer(new Simulation(depart.graine, fabriquer, depart));
+  carnet = structuredClone(coeur.carnet) as Note[];
+  sim.jouer({ pas: sim.monde.pas, genre: 'horloge', heure: heureLocale() });
+  afficherNote(`${sim.monde.munes.map((c) => nomDeMune(c.id)).join(' et ')} vivent ici depuis trois jours et te connaissent. Tapote une chose près d’elles : elles peuvent te répondre. Une caresse pendant un geste, et elles le referont.`);
+};
+$('coeur').addEventListener('click', () => { ouvrirLeCoeur(); ouvrir(false); });
 $('nouvelle').addEventListener('click', () => {
   aveugle = false;
   document.body.classList.remove('aveugle');
@@ -531,7 +571,7 @@ const finirRattrapage = (): void => {
   ($('progres').firstElementChild as HTMLElement).style.width = '100%';
   $('retourOk').textContent = 'La retrouver';
   avant.clear();
-  const m = sim.monde.munes[0];
+  const m = laMune();
   if (m) { cam.x = m.pos.x; cam.y = m.pos.y; }
 };
 const poursuivreRattrapage = (): void => {
@@ -598,6 +638,7 @@ toile.addEventListener('pointerdown', (e) => {
     const t = TAILLE[c.stade] ?? 1.25;
     if (Math.abs(pos.x - c.pos.x) < 0.55 * t && pos.y < c.pos.y + 0.35 && pos.y > c.pos.y - (1.5 * t) / APLAT) {
       caresse = c.id;
+      if (sim.monde.munes.length > 1) { choisie = sim.monde.munes.indexOf(c); derniereFiche = 0; }
       try { navigator.vibrate?.(12); } catch { /* sans vibreur */ }
       return;
     }
@@ -666,7 +707,6 @@ toile.addEventListener('contextmenu', (e) => e.preventDefault());
 
 // ───────────────────────── Boucle ─────────────────────────
 
-let derniereFiche = 0;
 let images = 0;
 const boucle = (maintenant: number): void => {
   try {
@@ -705,8 +745,8 @@ if (gardee) {
     if (sim.monde.visite) sim.jouer({ pas: sim.monde.pas, genre: 'presence', la: false });
     lancerRattrapage(Date.now() - gardee.quand);
     if (!rattrapage) sim.jouer({ pas: sim.monde.pas, genre: 'horloge', heure: heureLocale() });
-  } catch { installer(nouvelle(alea(), alea())); }
-} else installer(nouvelle(alea(), alea()));
+  } catch { ouvrirLeCoeur(); }
+} else ouvrirLeCoeur();
 cam.e = zoomCible;
 
 // Accès pour les essais d'affichage.
@@ -714,6 +754,8 @@ cam.e = zoomCible;
   get sim() { return sim; },
   avancer: (n: number) => { for (let i = 0; i < n; i++) unPas(performance.now()); },
   partie: (graine: number, ame: number, genre = 'vivant') => { genreCerveau = genre; installer(nouvelle(graine, ame)); },
+  coeur: () => ouvrirLeCoeur(),
+  choisir,
   vue: (n: number) => { niveau = n; zoomCible = echelle(n); cam.e = zoomCible; },
   heure: (h: number) => sim.jouer({ pas: sim.monde.pas, genre: 'horloge', heure: h }),
   cam,

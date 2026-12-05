@@ -10,7 +10,7 @@ export const VISIBLES = ['creux', 'rigide', 'long', 'souple', 'large', 'tranchan
 /** De quoi reconstruire le vecteur d'une expérience : c'est ce qui est sauvegardé. */
 export type Recette = {
   geste: Geste;
-  type: 'objet' | 'lieu' | 'main' | 'rien';
+  type: 'objet' | 'lieu' | 'main' | 'mune' | 'rien';
   /** Propriétés visibles de l'objet, arrondies au dixième. */
   props?: number[];
   /** Genre du lieu, ou contexte d'un geste sans cible (« nid », « ailleurs »). */
@@ -23,6 +23,8 @@ export type Trace = {
   delta: number[];
   /** Plaisir moyen qui ne vient pas d'un besoin : un son qui plaît, une nouveauté. */
   agrement: number;
+  /** Ce que la main y a ajouté en l'encourageant : borné, et qui s'éteint si elle ne l'encourage plus. */
+  encourage?: number;
   /** Nombre d'expériences fusionnées, plafonné. */
   n: number;
   /** Part d'échecs. */
@@ -42,6 +44,7 @@ export type Rappel = { delta: number[]; agrement: number; confiance: number; reu
 /** Lassitude d'une trace à l'instant t : elle retombe de moitié en trois minutes et demie environ. */
 export const lassitudeDe = (tr: Trace | null, t: number): number => (tr ? tr.lassitude * Math.exp(-(t - tr.dernier) / 300000) : 0);
 
+export const ENCOURAGEMENT_MAX = 0.25;
 export const texteDe = (r: Recette): string => `${r.geste}|${r.type}|${r.genre ?? ''}|${r.props?.join(',') ?? ''}`;
 
 export class Memoire {
@@ -96,7 +99,7 @@ export class Memoire {
       const w = (s - 0.45) ** 2 * Math.min(tr.n, 6) * (tr.instinct ? 0.35 : 1);
       poids += w;
       for (let k = 0; k < 9; k++) delta[k]! += w * tr.delta[k]!;
-      agrement += w * tr.agrement;
+      agrement += w * (tr.agrement + (tr.encourage ?? 0));
       echecs += w * tr.echecs;
       if (s > 0.9) proche = tr;
       if (tr.produit && s > 0.55 && s > voisin) { voisin = s; produit = tr.produit; }
@@ -145,6 +148,21 @@ export class Memoire {
     }
   }
 
+  /**
+   * On l'a caressée pendant ce geste ou juste après : il lui plaît un peu plus. Le supplément est borné
+   * (ENCOURAGEMENT_MAX) : il ne doit jamais peser plus qu'un vrai besoin. Vrai si le geste est connu.
+   */
+  encourager(r: Recette, valeur: number): boolean {
+    for (const tr of this.traces) {
+      if (this.proximite(r, tr.recette) <= 0.9) continue;
+      const deja = tr.encourage ?? 0;
+      tr.encourage = Math.min(ENCOURAGEMENT_MAX, deja + valeur * (1 - deja / ENCOURAGEMENT_MAX));
+      this.rappels.clear();
+      return true;
+    }
+    return false;
+  }
+
   /** Inscrit une expérience vécue. Elle fusionne avec une trace presque identique s'il y en a une. */
   inscrire(r: Recette, delta: number[], agrement: number, reussi: boolean, t: number, instinct = false, auFond?: boolean[]): boolean {
     let proche: Trace | null = null;
@@ -161,6 +179,8 @@ export class Memoire {
       const n = Math.min(proche.n, 8);
       for (let k = 0; k < 9; k++) proche.delta[k] = (proche.delta[k]! * n + vu[k]!) / (n + 1);
       proche.agrement = (proche.agrement * n + agrement) / (n + 1);
+      // Refait sans être encouragée, le supplément s'éteint peu à peu : de moitié en une cinquantaine de fois.
+      if (proche.encourage) proche.encourage *= 0.986;
       proche.echecs = (proche.echecs * n + (reussi ? 0 : 1)) / (n + 1);
       proche.n = n + 1;
       proche.lassitude = proche.lassitude * Math.exp(-(t - proche.dernier) / 300000) + 1;

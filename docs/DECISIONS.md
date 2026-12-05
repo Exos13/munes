@@ -360,3 +360,35 @@ au repos plus de la moitié du temps.
 - **L'essai de l'outil pose la situation** (faim, fruits là-haut, rien par terre) au lieu d'attendre
   que l'idée vienne seule : seule et bien nourrie, elle ne vient à aucune âme sur douze en un jour.
 
+## 5 décembre 2026, nuit — le cœur du jeu : deux Münes, l'écho, l'encouragement
+
+Demande de Flo (17 h 23 et 17 h 28) : relire le cahier des charges, avancer, donner plus de
+possibilités. Les dix minutes de test jugent le cœur du jeu, pas le début de la progression.
+L'écart relevé est dans `docs/ECART.md`.
+
+- **La page s'ouvre sur le cœur du jeu.** Deux Münes d'âmes opposées (2718 et 2), trois jours de vie
+  commune, deux visites par jour d'une main calme. La partie est fabriquée d'avance par
+  `outils/coeur.ts` et livrée dans `src/donnees/coeur.json`, avec le carnet de ce qu'elles ont
+  appris. Même script, même fichier. « Nouvelle Müne » reste dans le menu. Une partie à une seule
+  Müne déjà gardée par le navigateur est mise de côté (clé `munes-j1-seule`) avant d'être remplacée.
+- **Chaque Müne a un nom**, tiré de son âme (`nomDe`, dans le génome). La vue suit celle qu'on touche
+  ou dont on touche le nom.
+- **Une autre Müne est une compagnie.** La voir éveille un instinct : se tenir près d'elle apaise le
+  manque de contact. Rien d'autre pour l'instant : ni jeu à deux, ni imitation.
+- **Encourager.** Une caresse pendant un geste, ou dans les six secondes qui le suivent, attache du
+  plaisir à ce geste, à proportion de sa confiance et de son goût pour la main. Elle le note
+  (« se sent encouragée : … »), pour que le joueur sache ce qu'il a encouragé : c'est le défaut
+  connu de Black & White, où l'on ne savait pas ce qu'on récompensait. Le repos et la simple
+  compagnie ne s'encouragent pas. Le plaisir ajouté reste borné et passe par la même lassitude que
+  le reste, pour qu'un geste encouragé ne prenne pas le pas sur manger ou dormir (défaut connu de
+  Creatures 2).
+- **Le jeu d'écho.** Elle voit la main frapper une chose (nouvelle perception `gesteMain`, donnée
+  seulement si elle perçoit la main). Elle écoute tant que les coups se suivent, compte jusqu'à
+  cinq, puis vient frapper la même chose autant de fois et lève les yeux vers la main. Elle n'y joue
+  que si elle a confiance et que rien ne presse. La première fois dépend de sa curiosité ; ensuite,
+  du plaisir qu'elle y a pris, que la caresse peut augmenter. Première version par le son seul :
+  abandonnée, elle confondait les coups de l'autre Müne avec ceux de la main.
+- **Un fruit resté deux heures à terre pourrit.** Sans cela, trois jours laissaient 280 fruits au sol.
+- **Écartés de ce lot** : objets nouveaux, garnir et couvrir, couper et lancer, démonstration,
+  mots. Ils demandent du dessin et des lois du monde ; ils viennent au lot suivant.
+

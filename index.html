@@ -20,6 +20,10 @@
     #carte { padding: 9px 13px 10px; }
     #nom { font-weight: 800; font-size: 16px; letter-spacing: .01em; display: flex; align-items: baseline; gap: 7px; flex-wrap: wrap; }
     #nom small { font-weight: 600; opacity: .7; font-size: 12px; }
+    #qui { display: flex; gap: 6px; margin: 6px 0 2px; pointer-events: auto; }
+    #qui:empty { display: none; }
+    #qui button { font: inherit; font-size: 12.5px; font-weight: 700; color: inherit; padding: 5px 12px; border-radius: 99px; border: 1px solid rgba(246, 239, 220, .28); background: rgba(246, 239, 220, .08); cursor: pointer; }
+    #qui button.la { background: rgba(246, 239, 220, .92); color: #1d2a22; border-color: transparent; }
     #fait { margin-top: 1px; font-size: 13px; opacity: .78; }
     #fait:empty { display: none; }
     #humeurs { display: flex; gap: 5px; margin-top: 6px; flex-wrap: wrap; }
@@ -95,7 +99,8 @@
   <div id="vignette"></div>
 
   <div id="fiche" class="couche"><div id="carte" class="verre">
-    <div id="nom">Müne <small id="astre"></small></div>
+    <div id="nom"><span id="nomTexte">Müne</span> <small id="astre"></small></div>
+    <div id="qui"></div>
     <div id="fait">…</div>
     <div id="humeurs"></div>
   </div></div>
@@ -132,7 +137,8 @@
       <button class="bouton" id="charger">Charger</button>
       <button class="bouton" id="exporter">Exporter</button>
       <label class="bouton">Importer<input id="importer" type="file" accept="application/json"></label>
-      <button class="bouton fort" id="nouvelle">Nouvelle Müne</button>
+      <button class="bouton fort" id="coeur" style="grid-column: 1 / -1">Cœur du jeu : deux Münes qui ont vécu</button>
+      <button class="bouton" id="nouvelle">Nouvelle Müne</button>
       <button class="bouton" id="temoin">Cerveau témoin</button>
       <button class="bouton" id="aveugle" style="grid-column: 1 / -1">Essai à l’aveugle : quel cerveau ?</button>
     </div>
