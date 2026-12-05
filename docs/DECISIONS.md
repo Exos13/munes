@@ -228,3 +228,40 @@ gestion » ne suffise pas à plaire, la progression étant plus lente que dans L
 - **Le désir doit venir du cerveau**, mesuré et journalisé, pas inventé par le modèle de langue.
 - **Tout ce qui a été discuté les 4 et 5 décembre forme un lot, J1d** : couper et lancer, blessure,
   soin, imitation, monde qui s'étend. Détail et synthèse dans `docs/LOT-J1d.md`.
+
+## 5 décembre 2026, après-midi — les cinq preuves et le rôle du modèle de langue
+
+Discussion de conception, sans code. Flo s'est demandé si une Müne pilotée par un modèle de langue
+(type Sonnet, avec des constantes et une mémoire) ne ferait pas aussi bien ou mieux que le cerveau.
+
+### Choix de Flo
+
+- **Pas une créature pilotée par un modèle de langue** : cela existe déjà, et il ne veut pas
+  ressembler à ce que font les autres. Son ambition : « en gros créer une conscience numérique ».
+- **Le cerveau comble les manques du modèle de langue** ; c'est sa raison d'être.
+- **L'essai à l'aveugle Müne pilotée par Sonnet contre Müne pilotée par le cerveau est écarté pour
+  l'instant** (« pas encore »).
+- **Les cinq preuves observables sont toutes gardées** : hésiter, être surprise, faire seule ce que
+  personne n'a montré, demander de l'aide, diverger et rester reconnaissable.
+- **L'hésitation d'abord**, sans en faire une conduite de toute la journée.
+- **La demande d'aide est couplée à la parole**, pour qu'on comprenne ce qu'elle demande.
+- **Le modèle de langue sert aussi la nuit**, en simulation, pendant qu'elle rêve.
+
+### Règles retenues (proposées par Claude, acceptées par Flo)
+
+- **Le modèle de langue est l'interprète du cerveau, pas le lien entre ses organes.** Il se branche
+  sur l'espace de travail, traduit en mots ou en idées un état réellement mesuré, et n'est jamais
+  dans la boucle du geste. Cela précise « modèle de langue limité à la voix et à la réflexion
+  nocturne » sans le contredire.
+- **Les cinq preuves remplacent le mot « conscience »** pour juger le cerveau.
+- **Deux étapes en tête du lot J1d** : l'intention visible (regard avant le corps, distraction,
+  hésitation, surprise), puis la demande d'aide. Le lot passe de cinq à sept étapes. Détail dans
+  `docs/LOT-J1d.md`.
+
+### Encore ouvert
+
+- Quel modèle écrit les phrases du jour : local, comme décidé le 4 décembre, ou Sonnet pour des
+  phrases rares.
+- La parole de la demande d'aide dès J1d, ou la forme sans mots en attendant la voix de J2.
+- La troisième question de la porte du lot (« quelqu'un en face de toi ? »), proposée par Claude.
+

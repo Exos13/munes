@@ -1,5 +1,35 @@
 # Journal d'avancement
 
+## 5 décembre 2026, après-midi — conception : les cinq preuves, l'interprète
+
+Aucun code dans cette session. Flo s'est demandé si un modèle de langue placé comme cerveau ferait
+mieux que le cerveau maison. Réponse discutée : à court terme il paraîtrait plus intelligent, pas
+plus vivant, et ce serait la créature de tout le monde. Décisions écrites dans `docs/DECISIONS.md`
+(section du même nom) et reportées dans `docs/LOT-J1d.md` : cinq preuves observables, le modèle de
+langue comme interprète du cerveau (et à l'œuvre la nuit), deux étapes ajoutées en tête du lot.
+
+### Regard critique
+
+- **Le lot grossit encore** : sept étapes au lieu de cinq, alors qu'il était déjà jugé gros ce matin.
+  Raison d'accepter : les deux nouvelles étapes visent le défaut que Flo voit en premier (statique,
+  « un programme »), que couper et lancer ne corrigeraient pas.
+- **L'intention visible est du jeu d'acteur** : rien ne garantit que le dessin à facettes actuel
+  suffise à faire lire un regard qui part avant le corps.
+- **La parole n'a aucun support dans le code** : pas de modèle de langue branché, et le choix du
+  modèle pour le jour reste ouvert. La demande d'aide sans mots est faisable tout de suite ; avec
+  des mots, non.
+- **Les preuves 3 et 5 ne sont pas servies par ce lot** : l'idée de l'outil vient tard (J1c), et la
+  divergence demande deux Münes.
+- **Le buisson de J1c n'a toujours pas été joué par Flo**, et la demande d'aide s'appuie dessus.
+
+### Prochaine tâche
+
+Étape 1 du lot : l'intention visible. L'ordre de `docs/LOT-J1d.md` remplace la « Prochaine tâche »
+de ce matin, plus bas. Les numéros ont changé : couper et lancer est l'étape 3, le monde
+qui s'étend l'étape 7 (« étape 5 » dans l'entrée de ce matin).
+
+---
+
 ## 5 décembre 2026, matin — conception : le lot J1d
 
 Aucun code dans cette session. Flo a demandé si le jeu pouvait se modifier lui-même selon le désir
