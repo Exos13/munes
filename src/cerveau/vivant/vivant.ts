@@ -126,6 +126,11 @@ export type EtatVivant = {
   etonnement?: { force: number; pas: number };
   hesitations?: number;
   choix?: number;
+  presente?: boolean;
+  mainArrivee?: number;
+  jeu?: JeuMain | null;
+  prise?: { objet: string; pas: number; rendu: boolean } | null;
+  reclame?: { objet: string; pas: number } | null;
 };
 
 type Route = { dest: Vec2; pas: number; points: Vec2[] };
@@ -134,6 +139,9 @@ type Cachette = { pos: Vec2; genre: string; props: number[]; sorte: string; foi:
 
 /** Interrupteurs. Coupés, les oscillateurs laissent un tempo fixe et l'espace de travail un tirage immédiat. */
 export type Reglages = { vecteurs: boolean; curiosite: boolean; oscillateurs?: boolean; espace?: boolean };
+
+/** Près de la main, elle ne reste pas plantée : elle enchaîne de petites conduites, tirées selon sa confiance et son humeur. */
+type JeuMain = { quoi: 'observe' | 'avance' | 'tourne' | 'renifle' | 'regarde' | 'sautille'; fin: number; angle: number; sens: number };
 
 /** Nombre d'envies admises à se disputer l'espace de travail. */
 const EN_LICE = 4;
@@ -231,6 +239,20 @@ export class CerveauVivant implements Cerveau {
   private hesitations = 0;
   /** Nombre d'envies adoptées depuis la naissance, pour les mesures. */
   private choix = 0;
+  /** Le joueur était-il là au pas précédent ? Pour remarquer son arrivée. */
+  private presente = false;
+  /** À quel point sa présence la met en train, de 0 (personne) à 1 (il vient d'arriver ou de faire un geste). */
+  private public = 0;
+  /** Pas où la main est entrée dans la clairière pour la dernière fois. */
+  private mainArrivee = -10000;
+  /** Vrai le pas où l'arrivée du joueur la tire d'une sieste. */
+  private reveillee = false;
+  /** Ce qu'elle fait en ce moment près de la main. */
+  private jeu: JeuMain | null = null;
+  /** Ce que la main vient de lui prendre sous le nez. */
+  private prise: { objet: string; pas: number; rendu: boolean } | null = null;
+  /** Elle réclame ce qu'on lui a pris. */
+  private reclame: { objet: string; pas: number } | null = null;
   private avecOsc: boolean;
   private avecEspace: boolean;
 
@@ -288,6 +310,11 @@ export class CerveauVivant implements Cerveau {
       this.etonnement = e.etonnement ?? { force: 0, pas: -1000 };
       this.hesitations = e.hesitations ?? 0;
       this.choix = e.choix ?? 0;
+      this.presente = e.presente ?? false;
+      this.mainArrivee = e.mainArrivee ?? -10000;
+      this.jeu = e.jeu ?? null;
+      this.prise = e.prise ?? null;
+      this.reclame = e.reclame ?? null;
     }
   }
 
@@ -334,20 +361,63 @@ export class CerveauVivant implements Cerveau {
     if (!this.instruite) this.instruire(p.soi.stade);
     if (this.avecOsc) this.osc.avancer(this.eveil, p.lumiere, p.soi.endormie);
     const ici = p.soi.pos;
+    // Le joueur est là : sa présence la met en train, pleinement tant qu'il fait des gestes, moins s'il ne fait que regarder.
+    const visite = p.visite ?? null;
+    this.public = visite ? Math.max(0.4, 1 - Math.max(0, visite.signe - 3000) / 9000) : 0;
+    if (visite && !this.presente && p.soi.endormie && p.lumiere > 0.6 && p.soi.besoins.sommeil < 0.5 && this.envie) {
+      // Il arrive pendant une sieste : elle a le sommeil léger en plein jour, elle se réveille.
+      this.conclure(true);
+      this.envie = null;
+      this.reveillee = true;
+    }
+    if (visite && !this.presente && !naissance && (!p.soi.endormie || this.reveillee)) {
+      // Il arrive : elle lève la tête. Selon ce qu'elle pense de lui, elle lui fait fête ou le regarde seulement.
+      const fete = this.confiance >= 0.6;
+      this.emotions.joie = borne(this.emotions.joie + (fete ? 0.4 : 0.12));
+      this.attention = { vers: { ...ici }, regard: 'toi', pas: this.compte, duree: fete ? 24 : 14, raison: fete ? 'te fait fête' : 'te remarque' };
+      this.eveil = borne(this.eveil + 0.35);
+    }
+    this.presente = !!visite;
+    this.reveillee = false;
     if (this.avant && this.dernier !== 'rien') {
       const fait = dist(this.avant, ici);
       if (fait > 0.02) this.allure += (fait - this.allure) * 0.05;
     }
     for (const l of p.lieux) this.lieux.set(l.id, l);
     const vus = new Set<string>();
+    // La main qui vient de saisir une chose ne lui fonce pas dessus : ce pas-là ne l'effraie pas.
+    let vientDeSaisir = false;
     for (const o of p.objets) {
       vus.add(o.id);
+      if (o.porteur === 'joueur' && this.objets.get(o.id)?.porteur === null) vientDeSaisir = true;
       const props = VISIBLES.map((k) => Math.round(o.props[k] * 10) / 10);
       if (!this.objets.has(o.id)) {
         this.nouveautes++;
         if (this.envie?.phase === 'geste' && dist(o.pos, ici) < 4) this.apparu = { props, genre: o.genre };
         // Une chose qu'elle n'avait jamais vue : elle s'arrête un instant pour la regarder.
         if (this.avecEspace && !naissance && o.porteur === null) this.attirer(o.pos, o.id, 8, 'remarque quelque chose', 'neuf');
+      }
+      const connu = this.objets.get(o.id);
+      if (connu && !naissance && !p.soi.endormie) {
+        const visee = this.envie?.cible === o.id || (!this.envie && this.lice?.[0]?.cible === o.id);
+        if (connu.porteur === null && o.porteur === 'joueur' && visee && dist(o.pos, ici) < 7) {
+          // La main prend sous son nez ce qu'elle allait chercher : elle s'arrête net et regarde.
+          if (this.envie) this.conclure(true);
+          this.lice = null;
+          this.prise = { objet: o.id, pas: this.compte, rendu: false };
+          this.etonnement = { force: 0.6, pas: this.compte };
+          this.emotions.colere = borne(this.emotions.colere + 0.15 * (1 - this.confiance));
+          this.attention = { vers: { ...o.pos }, regard: o.id, pas: this.compte, duree: 10, raison: 'te regarde faire' };
+          this.eveil = borne(this.eveil + 0.3);
+        } else if (connu.porteur === 'joueur' && o.porteur === null && this.prise?.objet === o.id && !this.prise.rendu && this.compte - this.prise.pas < 900 && dist(o.pos, ici) < 5) {
+          // Il le lui rend : elle s'en souviendra.
+          this.prise.rendu = true;
+          this.reclame = null;
+          this.emotions.joie = borne(this.emotions.joie + 0.3);
+          this.confiance = borne(this.confiance + 0.05);
+          this.interets.set(o.id, { pas: this.compte, frappe: false });
+          this.notes.push(`tu lui rends ${o.genre} : elle te fait un peu plus confiance`);
+        }
       }
       this.objets.set(o.id, { pos: o.pos, genre: o.genre, props, sorte: props.join(','), porteur: o.porteur });
     }
@@ -370,23 +440,34 @@ export class CerveauVivant implements Cerveau {
       const d = dist(main.pos, ici);
       const suivie = this.compte - this.mainPas <= 1 && this.mainAvant !== null;
       this.mainVitesse = suivie ? dist(main.pos, this.mainAvant!) : 0;
+      // Ce qui effraie n'est pas une main rapide, mais une main qui lui fonce dessus.
+      const fonce = suivie ? dist(this.mainAvant!, ici) - d : 0;
       if (!p.soi.endormie) {
         // Une main qui apparaît n'effraie pas : seulement si elle tombe presque sur une Müne encore très méfiante.
         const surgit = !suivie && this.compte - this.mainPas > 5 && d < 1.1 && this.confiance < 0.4;
-        if (this.compte - this.mainPas > 80 && !surgit) this.attirer(main.pos, 'joueur', 6 + Math.round(10 * (1 - this.confiance)), 'regarde la main', 'main');
-        if ((this.mainVitesse > 0.9 && d < 2.8 && this.confiance < 0.9) || surgit) {
-          // Un geste vraiment brusque tout près : elle sursaute, et s'en souvient.
-          const choc = (1 - this.confiance) * (surgit ? 0.35 : Math.min(1, this.mainVitesse - 0.4));
+        // La main vient d'entrer dans la clairière : pendant une demi-minute, rien ne l'intéresse autant.
+        if (this.compte - this.mainPas > 80) this.mainArrivee = this.compte;
+        if (this.compte - this.mainPas > 80 && !surgit && this.prise?.pas !== this.compte) this.attirer(main.pos, 'joueur', 6 + Math.round(10 * (1 - this.confiance)), 'regarde la main', 'main');
+        if ((!vientDeSaisir && d < 1.8 && this.confiance < 0.9 && (fonce > 0.8 || this.mainVitesse > 1.4)) || surgit) {
+          // Une main qui lui arrive dessus d'un coup, ou qui s'agite tout contre elle : elle sursaute, et s'en souvient un peu.
+          const choc = (1 - this.confiance) * (surgit ? 0.35 : Math.min(1, Math.max(fonce - 0.3, this.mainVitesse - 0.9)));
           this.emotions.peur = borne(this.emotions.peur + 0.3 * choc);
-          this.confiance = borne(this.confiance - 0.03 * choc);
+          this.confiance = borne(this.confiance - 0.02 * choc);
           this.attirer(main.pos, 'joueur', 5, 'sursaute', 'peur');
-        } else if (d < 4.5 && this.mainVitesse < 0.2 && this.emotions.peur < 0.35) {
-          // Une main calme, pas trop loin : elle s'y fait, minute après minute.
-          this.confiance = borne(this.confiance + (0.5 + this.genome.pref.main) / 4500);
+        } else if (d < 4.5 && this.mainVitesse < 0.3 && this.emotions.peur < 0.35) {
+          // Une main calme, pas trop loin : elle s'y fait en une minute ou deux.
+          this.confiance = borne(this.confiance + (0.5 + this.genome.pref.main) / 2500);
         }
       }
       this.mainAvant = main.pos;
       this.mainPas = this.compte;
+    }
+    if (p.soi.caressee && p.soi.endormie && this.envie && this.confiance >= 0.3) {
+      // Une caresse la tire du sommeil, même la nuit : elle ouvre les yeux sur lui, quitte à se rendormir ensuite.
+      this.conclure(true);
+      this.envie = null;
+      this.attention = { vers: { ...ici }, regard: 'toi', pas: this.compte, duree: 20, raison: 'se réveille' };
+      this.eveil = borne(this.eveil + 0.3);
     }
     if (p.soi.caressee && !p.soi.endormie) {
       // Une caresse rassure celle qui tolère déjà la main ; elle crispe celle qui s'en méfie encore.
@@ -403,7 +484,8 @@ export class CerveauVivant implements Cerveau {
     if (p.sons.length && !this.ignoreSon) {
       const s = p.sons[0]!;
       const a = s.secteur * (Math.PI / 4);
-      this.son = { vers: { x: ici.x + Math.cos(a) * 5, y: ici.y + Math.sin(a) * 5 }, pas: this.compte };
+      // L'endroit visé reste dans la clairière : sinon elle marcherait vers un point qu'elle n'atteint jamais.
+      this.son = { vers: { x: Math.min(37, Math.max(3, ici.x + Math.cos(a) * 5)), y: Math.min(25, Math.max(3, ici.y + Math.sin(a) * 5)) }, pas: this.compte };
       this.coupDOeil = this.son.vers;
       // D'où vient ce bruit ? La chose qui résonne dans cette direction devient intéressante.
       let source: string | null = null;
@@ -445,7 +527,7 @@ export class CerveauVivant implements Cerveau {
 
   /** Distance à laquelle elle se tient de la main : loin quand elle se méfie, tout près quand elle a confiance. */
   private confort(): number {
-    return 0.9 + 3.4 * (1 - this.confiance) * (1 - this.confiance);
+    return 0.9 + 2.4 * (1 - this.confiance) * (1 - this.confiance);
   }
 
   private lieu(genre: Lieu['genre']): Lieu | undefined {
@@ -557,13 +639,14 @@ export class CerveauVivant implements Cerveau {
         });
       }
       if (l.genre === 'nid') {
-        faire({ geste: 'attendre', type: 'lieu', genre: 'nid' }, 'au nid', l.pos, 0.8, 600 + Math.round(2400 * Math.max(p.soi.besoins.chaleur, p.soi.besoins.securite)), { regard: l.id, noms: ['rentre au nid', 'reste au nid'] });
+        faire({ geste: 'attendre', type: 'lieu', genre: 'nid' }, 'au nid', l.pos, 0.8, Math.round((600 + 2400 * Math.max(p.soi.besoins.chaleur, p.soi.besoins.securite)) * (1 - 0.8 * this.public)), { regard: l.id, noms: ['rentre au nid', 'reste au nid'] });
         faire({ geste: 'dormir', type: 'lieu', genre: 'nid' }, 'au nid', l.pos, 0.8, this.dureeSommeil(), { regard: l.id, noms: ['va dormir au nid', 'dort au nid'] });
       }
     }
 
     // Sans rien ni personne.
-    faire({ geste: 'attendre', type: 'rien', genre: 'ici' }, 'sur place', null, 0, 400, { noms: ['se repose', 'se repose'] });
+    // Regardée, elle ne se pose que brièvement : le vrai repos se prend quand il n'y a personne.
+    faire({ geste: 'attendre', type: 'rien', genre: 'ici' }, 'sur place', null, 0, Math.round(400 * (1 - 0.65 * this.public)), { noms: ['se repose', 'se repose'] });
     faire({ geste: 'dormir', type: 'rien', genre: 'ici' }, 'sur place', null, 0, this.dureeSommeil(), { noms: ['dort', 'dort'] });
     faire({ geste: 'appeler', type: 'rien', genre: 'ici' }, '', null, 0, 150);
     const nid = this.lieu('nid');
@@ -646,9 +729,12 @@ export class CerveauVivant implements Cerveau {
 
     const geste = e.recette.geste;
     const lg = this.lasGeste.get(sorteDe(e.recette));
-    const lasse = Math.exp(-0.6 * lassitudeDe(r.proche, p.t) - (lg ? 0.35 * lg.n * Math.exp(-(p.t - lg.t) / 600000) : 0));
+    // Regardée, elle se lasse moins de ce qu'elle connaît : elle a un public.
+    const pub = p.soi.endormie ? 0 : this.public;
+    const lasse = Math.pow(Math.exp(-0.6 * lassitudeDe(r.proche, p.t) - (lg ? 0.35 * lg.n * Math.exp(-(p.t - lg.t) / 600000) : 0)), 1 - 0.6 * pub);
     // L'ennui pèse comme un besoin : se poser l'aggrave, s'occuper le soulage.
-    const ennui = this.emotions.ennui;
+    // En train parce qu'on la regarde, elle a envie de s'occuper comme si elle s'ennuyait.
+    const ennui = Math.max(this.emotions.ennui, 0.55 * pub);
     let ennuiApres = ennui;
     if (geste === 'attendre' && e.recette.type !== 'main') ennuiApres = borne(ennui + Math.min(reste, 100) / 500);
     else if (e.recette.type === 'main') ennuiApres = borne(ennui - 0.5 * lasse);
@@ -661,7 +747,18 @@ export class CerveauVivant implements Cerveau {
     if (geste === 'dormir') gain += 0.05 * nuit;
     // Son élan du moment : par périodes elle tient moins en place, par périodes elle se pose plus volontiers.
     if (this.avecOsc && parDuree(geste) && e.recette.type !== 'main') gain += 0.05 * (0.5 - this.osc.elan) * p.lumiere;
-    const plaisir = r.confiance * r.agrement * 0.5 * lasse * (1 + 2 * ennui) * (1 - 0.6 * nuit);
+    // Sa présence la met en train : se poser l'attire moins, sauf fatigue ; la main l'attire plus.
+    if (pub > 0) {
+      if (geste === 'attendre' && e.recette.type !== 'main') gain -= 0.07 * pub * (1 - f) * p.lumiere;
+      // Elle ne fait pas la sieste devant lui, sauf vraie fatigue.
+      else if (geste === 'dormir') gain -= 0.1 * pub * (1 - b.sommeil) * p.lumiere;
+      else if (e.recette.type === 'main') gain += 0.06 * pub * lasse;
+      // Jouer, toucher, prendre, se promener : elle en a envie pour elle-même, d'autant plus que c'est moins rabâché.
+      else if ((geste === 'frapper' && e.recette.type === 'objet') || geste === 'toucher' || geste === 'prendre' || geste === 'aller') gain += 0.04 * pub * lasse;
+    }
+    // L'appel compte aussi : si la main vient pendant qu'elle appelle, c'est l'appel qui doit en garder le mérite.
+    if ((e.recette.type === 'main' || geste === 'appeler') && !p.soi.endormie) gain += 0.15 * Math.max(0, 1 - (this.compte - this.mainArrivee) / 300);
+    const plaisir = r.confiance * r.agrement * 0.5 * lasse * (1 + 2 * ennui + 0.8 * pub) * (1 - 0.6 * nuit);
     let curiosite = 0;
     if (this.reglages.curiosite && !parDuree(e.recette.geste) && !p.soi.endormie) {
       curiosite = g.temperament.curiosite * (1 - r.confiance) * (0.03 + 0.15 * ennui + 0.25 * this.besoinSansRemede) * lasse;
@@ -687,7 +784,9 @@ export class CerveauVivant implements Cerveau {
       else if (geste === 'prendre' && e.recette.props && e.dest) suite = 0.9 * sur * this.valeurDuBuisson(e.recette.props, e.dest);
       // Poser ce qu'elle tient, quand cela ne fait pas tomber les fruits : les mains libres permettront d'essayer autrement.
       else if (geste === 'poser' && e.recette.props) suite = 0.9 * this.valeurMainsLibres(e.recette.props);
-      if (suite > 0.02 && soulage) soulage[0] = Math.max(soulage[0]!, 0.1);
+      // Un moyen connu de faire venir à manger est un remède, même s'il rate souvent et qu'elle en attend peu :
+      // sinon elle part chercher ailleurs pendant des heures au lieu de réessayer.
+      if (suite > 0.004 && soulage) soulage[0] = Math.max(soulage[0]!, 0.1);
     }
 
     let cout = d * 0.004 * (1 + 1.5 * f) * (1.6 - 0.6 * p.lumiere);
@@ -842,7 +941,8 @@ export class CerveauVivant implements Cerveau {
     const entrees = lice.map((e) => ({ cle: e.cle, force: Math.exp((e.score - haut) / temperature), incertitude: 1 - e.confiance }));
     const gain = 0.2 * (0.6 + 0.8 * this.eveil);
     // Quand rien ne compte vraiment, elle ne pèse pas longtemps : le hasard tranche vite. Elle n'hésite que si l'enjeu est là.
-    const enjeu = borne(Math.max(0, lice[0]!.attrait) / 0.08);
+    // L'entrain que donne un public ne compte pas comme un enjeu : il ne doit pas la faire hésiter pour des riens.
+    const enjeu = borne(Math.max(0, lice[0]!.attrait - 0.045 * this.public) / 0.08);
     const agitation = (AGITATION[p.soi.stade] ?? 1) * (0.6 + 4 * this.genome.temperament.temperature) * (1 + 3 * (1 - enjeu));
     const gagnante = this.espace.avancer(entrees, gain, agitation, () => this.reel());
     const meneuse = lice.find((e) => e.cle === this.espace.meneuse) ?? lice[0]!;
@@ -997,12 +1097,24 @@ export class CerveauVivant implements Cerveau {
     // Attention captée : elle s'arrête et regarde, puis reprend ou change d'avis.
     const att = this.attention;
     if (att) {
-      if (this.compte - att.pas < att.duree && !p.soi.endormie) {
+      if (this.compte - att.pas < att.duree && (!p.soi.endormie || att.regard === 'toi')) {
         this.dernier = 'rien';
         return this.rendre('attendre', att.raison, { vers: att.vers, regard: att.regard });
       }
       this.attention = null;
+      // Ce qu'on vient de lui prendre, elle le réclame : un appel, les yeux sur la chose.
+      if (att.raison === 'te regarde faire' && this.prise && !this.prise.rendu) this.reclame = { objet: this.prise.objet, pas: this.compte };
       if (this.envie) this.reconsiderer();
+    }
+    const rec = this.reclame;
+    if (rec) {
+      const chose = this.objets.get(rec.objet);
+      const n = this.compte - rec.pas;
+      if (chose && chose.porteur === 'joueur' && n < 16 && !p.soi.endormie) {
+        this.dernier = 'rien';
+        return this.rendre(n === 0 ? 'appeler' : 'attendre', 'réclame', { regard: rec.objet, vers: chose.pos });
+      }
+      this.reclame = null;
     }
 
     // La main trop près pour sa confiance : elle s'écarte jusqu'à la distance où elle se sent bien.
@@ -1106,6 +1218,7 @@ export class CerveauVivant implements Cerveau {
       case 'attendre': {
         if (e.recette.type === 'main') {
           if (main && dist(main.pos, ici) > this.confort() + 0.9) return this.aller(main.pos, 'joueur', e.noms[0], this.confiance > 0.6 ? 1.2 : 0.5);
+          if (main && this.avecEspace) return this.jouerPresDeLaMain(main.pos, nom);
           return this.rendre('attendre', nom, { regard: main ? 'joueur' : null, vers: main?.pos });
         }
         return this.rendre('attendre', nom, { vers: this.regarderAutour(n) });
@@ -1127,6 +1240,51 @@ export class CerveauVivant implements Cerveau {
         // Le geste lui-même tient en un pas ; le reste du temps, elle s'y attarde.
         if (n === 0) return this.rendre(g, nom, { cible: e.cible, regard: e.regard });
         return this.rendre('attendre', nom, { regard: e.regard });
+    }
+  }
+
+  /**
+   * Près de la main : une suite de petites conduites, chacune de une à trois secondes, tirées selon
+   * sa confiance et son humeur. Méfiante, elle observe et s'avance d'un pas. Confiante, elle tourne
+   * autour, vient la renifler, lève les yeux vers le joueur, sautille.
+   * Première version : la suite est tirée au sort, elle n'est pas encore apprise.
+   */
+  private jouerPresDeLaMain(main: Vec2, nom: string): Decision {
+    const ici = this.p!.soi.pos;
+    const dm = dist(main, ici);
+    if (!this.jeu || this.compte >= this.jeu.fin) {
+      const t = this.reel();
+      const c = this.confiance;
+      const gaie = 0.1 + 0.25 * this.emotions.joie;
+      const quoi: JeuMain['quoi'] = c < 0.4
+        ? (t < 0.5 ? 'observe' : t < 0.8 ? 'avance' : 'regarde')
+        : (t < 0.28 ? 'tourne' : t < 0.52 ? 'renifle' : t < 0.7 ? 'regarde' : t < 0.7 + gaie ? 'sautille' : 'observe');
+      this.jeu = { quoi, fin: this.compte + 10 + Math.floor(this.reel() * 20), angle: Math.atan2(ici.y - main.y, ici.x - main.x), sens: this.reel() < 0.5 ? 1 : -1 };
+    }
+    const j = this.jeu;
+    const versMain = { regard: 'joueur', vers: main };
+    switch (j.quoi) {
+      case 'tourne': {
+        const r = this.confort() + 0.3;
+        let but = { x: main.x + Math.cos(j.angle) * r, y: main.y + Math.sin(j.angle) * r };
+        if (dist(but, ici) < 0.35) {
+          j.angle += j.sens * 0.9;
+          but = { x: main.x + Math.cos(j.angle) * r, y: main.y + Math.sin(j.angle) * r };
+        }
+        return this.aller(but, 'joueur', 'tourne autour de la main', 0.9);
+      }
+      case 'renifle':
+        if (dm > 0.8) return this.aller(main, 'joueur', 'vient renifler la main', 0.6);
+        return this.rendre('attendre', 'renifle la main', versMain);
+      case 'avance':
+        if (dm > this.confort() * 0.8) return this.aller(main, 'joueur', 's’approche prudemment', 0.35);
+        return this.rendre('attendre', 'observe la main', versMain);
+      case 'regarde':
+        return this.rendre('attendre', 'te regarde', { regard: 'toi' });
+      case 'sautille':
+        return this.rendre('attendre', 'sautille', versMain);
+      default:
+        return this.rendre('attendre', nom, versMain);
     }
   }
 
@@ -1198,7 +1356,8 @@ export class CerveauVivant implements Cerveau {
     em.joie = borne(em.joie * (ef.evenement ? 0.3 : 0.997) + plaisir + 0.6 * mieux);
     em.peur = borne(em.peur * 0.998 + (ef.evenement ? 0.6 : 0) + Math.max(0, ef.delta.securite) * 2);
     em.colere = borne(em.colere * 0.995);
-    em.tristesse = borne(em.tristesse + (b.contact * b.contact - em.tristesse) / 3000);
+    // La tristesse s'installe lentement et se dissipe plus vite quand le manque se comble.
+    em.tristesse = borne(em.tristesse + (b.contact * b.contact - em.tristesse) / (b.contact * b.contact < em.tristesse ? 500 : 3000));
     em.anxiete = borne(em.anxiete + (this.besoinSansRemede - em.anxiete) / 600);
     // Éveil : monté par l'émotion et par ce qui capte son attention, retombé par le sommeil, la nuit, l'ennui.
     const vif = p.soi.endormie ? 0 : borne(0.42 + 0.45 * Math.max(em.joie, em.peur, em.colere) - 0.3 * b.sommeil - 0.12 * (1 - p.lumiere) - 0.12 * em.ennui);
@@ -1361,6 +1520,7 @@ export class CerveauVivant implements Cerveau {
       attention: this.attention, attDernier: this.attDernier, allureCourante: this.allureCourante, balade: this.balade,
       palier: this.palier, nourrie: this.nourrie, apparu: this.apparu, idee: this.idee,
       osc: this.osc.etat(), espace: this.espace.etat(), lice: this.lice, etonnement: this.etonnement, hesitations: this.hesitations, choix: this.choix,
+      presente: this.presente, mainArrivee: this.mainArrivee, jeu: this.jeu, prise: this.prise, reclame: this.reclame,
     };
   }
 

@@ -135,6 +135,11 @@ export type Perception = {
   sons: Son[];
   /** Lumière du jour, de 0 (nuit) à 1 (plein jour). */
   lumiere: number;
+  /**
+   * Le joueur est là, penché sur la clairière : depuis combien de pas, et combien de pas depuis
+   * son dernier geste. Absent ou null : personne ne regarde.
+   */
+  visite?: { depuis: number; signe: number } | null;
 };
 
 export type Effet = {

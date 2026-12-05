@@ -1,5 +1,82 @@
 # Journal d'avancement
 
+## 5 décembre 2026, soir — la visite : présence, contact, réaction à la main
+
+Flo a dit oui à la proposition de 17 h. Choix de conception dans `docs/DECISIONS.md` (« la visite d'abord »).
+
+### Fait
+
+- Monde : entrée `presence` ; elle sent la main à six cases au lieu de trois ; la présence calme le
+  manque de contact sans le combler.
+- Cerveau (`vivant.ts`) : elle remarque l'arrivée du joueur, lui fait fête si elle a confiance, sort
+  d'une sieste de jour ; sa présence la met en train ; près de la main, une suite de petites
+  conduites ; une main qui vient d'arriver l'attire pendant une demi-minute ; confiance plus rapide,
+  peur réservée à la main qui fonce ou s'agite tout contre elle ; la main lui prend ce qu'elle
+  visait, elle regarde puis réclame, et se souvient qu'on le lui a rendu ; une caresse la réveille.
+- Page : annonce de la présence, main bridée à douze cases par seconde sous le doigt, regard levé
+  vers le joueur, poses (fête, sautille, renifle, réclame).
+- Essais : `src/essais/visite.test.ts` (cinq essais à seuils) ; essai de l'outil réécrit ; 46 essais
+  passent, en sept minutes environ.
+- Outil : `outils/visite.ts`.
+
+### Mesures (essai de visite, Müne d'un jour, dix minutes, âmes 2 et 5)
+
+| | Main posée, calme | Seulement regardée | Personne |
+| --- | --- | --- | --- |
+| Au repos | 0 à 4 % | 23 à 32 % | 69 à 80 % |
+| Plus long repos d'affilée | 0 à 25 s | 32 à 35 s | 38 à 60 s |
+| Conduites tournées vers le joueur | 52 à 76 % | 0 à 7 % | 0 à 5 % |
+| Première conduite vers la main | après 2 à 9 s | | |
+| Minutes sans rien de notable | 0 | 0 | 0 à 2 |
+
+- Confiance, dix minutes de main calme : 0,32 → 1,00. Main agitée tout contre elle : 0,32 → 0,00.
+- La main prend le fruit visé : « te regarde faire → réclame » dans la demi-seconde.
+- Dans la page construite, sur un écran de téléphone, un seul toucher à trois cases d'elle : elle
+  s'approche, observe, vient renifler, sautille ; confiance 0,37 → 0,46 en vingt secondes.
+- Seule, douze âmes, 24 heures : aucune au-dessus de 0,9 de faim, pire faim 0,32 à 0,56.
+
+### Défauts trouvés en chemin
+
+- **La vraie cause des famines** : un moyen de faire tomber les fruits dont elle attendait peu
+  (fruit mangé une seule fois, secousse qui rate souvent) ne comptait pas comme un remède. Elle
+  croyait donc sa faim sans remède et explorait des heures. Les deux corrections de l'après-midi
+  ne traitaient qu'un cas voisin. Corrigé à la racine ; à surveiller quand même.
+- **Un bruit entendu près du bord** l'envoyait vers un point hors de la clairière, jusqu'à renoncer. Corrigé.
+- **Elle ne remarquait pas un doigt posé à trois cases** si elle regardait ailleurs, et s'en allait. Corrigé.
+- **Le doigt allait trop vite pour elle** : tout glissement ordinaire tout près comptait comme un
+  geste brusque. C'est très probablement la peur que Flo a vue.
+
+### Regard critique
+
+- **Je n'ai toujours rien vu en mouvement.** Poses sur captures, page pilotée par un toucher
+  simulé, chiffres. Le verdict est à Flo.
+- **Le jeu près de la main est une suite tirée au sort** de six conduites, pas un comportement
+  appris : c'est exactement le genre de chose qui peut se sentir comme « un programme » au bout de
+  quelques minutes. Sautiller et tourner occupent 25 à 40 % d'une visite main posée.
+- **Seulement regardée, elle ne vient pas vers le joueur** : elle le remarque à l'arrivée, puis vit
+  sa vie (0 à 7 % de conduites pour lui). Rien ne dit « regarde-moi ».
+- **La confiance se gagne peut-être trop vite** : apprivoisée en une visite, il n'y a plus d'arc.
+- **Elle réclame, mais ne vient pas forcément** prendre dans la main ensuite : méfiante, elle part
+  manger ailleurs.
+- **La nuit** (après 21 h 30 à l'heure du joueur) elle dort et seule une caresse la réveille : une
+  visite du soir reste pauvre.
+- **La page ouverte vaut présence**, même téléphone posé : l'entrain baisse au bout de cinq minutes
+  sans geste, sans jamais retomber à zéro.
+- **L'idée d'aller chercher un outil ne vient plus seule en un jour** (aucune âme sur douze) : elle
+  mange assez sans cela. Le mécanisme marche quand la situation est posée.
+- **Les hésitations et la surprise de l'étape 1 n'ont pas été rendues plus visibles** : elles se
+  remarqueront peut-être mieux maintenant qu'elle fait quelque chose, ou pas.
+- **Beaucoup de constantes réglées en une soirée sur deux à quatre âmes.**
+
+### Prochaine tâche
+
+1. Avis de Flo, dix minutes en vitesse normale : pose un doigt près d'elle et laisse-le ; prends-lui
+   le fruit qu'elle va chercher, puis rends-le-lui ; regarde-la sans toucher.
+2. Selon son avis. Pistes prêtes : qu'elle apporte une chose à la main ; qu'elle appelle le joueur
+   qui regarde sans toucher ; ralentir la confiance ; la visite de nuit.
+
+---
+
 ## 5 décembre 2026, 17 h — retour de Flo sur l'étape 1 : rien n'a changé à ses yeux
 
 Flo a joué dix minutes en vitesse normale. Ses mots : il ne se passe pas grand-chose ; elle a peur
@@ -27,7 +104,7 @@ main qui la suit doucement :
   par des organes dont l'effet est rare. Ce qui manque est la densité de ce qui se voit et de ce
   qu'il peut faire en dix minutes.
 
-### Proposé à Flo, en attente de sa réponse
+### Proposé à Flo, accepté à 17 h 15 (voir l'entrée du soir, plus haut)
 
 - Un essai de visite scripté, à passer avant de lui redonner la page, avec des seuils.
 - Dans l'ordre : sa présence la met en train (le repos se prend quand il n'est pas là) ; un premier

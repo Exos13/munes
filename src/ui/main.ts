@@ -146,8 +146,14 @@ const unPas = (maintenant: number): void => {
   }
   // La main : une entrée par pas au plus, seulement si elle a bougé.
   if (mainPos !== mainEnvoyee && (!mainPos || !mainEnvoyee || distance(mainPos, mainEnvoyee) > 0.12)) {
-    sim.jouer({ pas: m.pas, genre: 'main', vers: mainPos });
-    mainEnvoyee = mainPos;
+    // Un doigt va plus vite qu'une main : sans rien tenir, la main suit le doigt à douze cases par seconde au plus.
+    let envoi = mainPos;
+    if (mainPos && mainEnvoyee && !tenu) {
+      const dd = distance(mainPos, mainEnvoyee);
+      if (dd > 1.2) envoi = { x: mainEnvoyee.x + ((mainPos.x - mainEnvoyee.x) / dd) * 1.2, y: mainEnvoyee.y + ((mainPos.y - mainEnvoyee.y) / dd) * 1.2 };
+    }
+    sim.jouer({ pas: m.pas, genre: 'main', vers: envoi });
+    mainEnvoyee = envoi;
   }
   if (caresse && m.pas % 8 === 0) sim.jouer({ pas: m.pas, genre: 'caresser', mune: caresse });
   sim.pas();
@@ -258,7 +264,8 @@ const dessiner = (maintenant: number, alpha: number): void => {
     if (d?.regard === 'joueur') regard = m.main;
     else if (d?.regard) regard = m.objets.get(d.regard)?.pos ?? m.lieux.find((l) => l.id === d.regard)?.pos ?? null;
     else if (d?.vers && d.geste !== 'aller') regard = d.vers;
-    if (!regard && m.main && distance(m.main, c.pos) < 5 && !c.endormie && d?.tension === undefined) regard = m.main;
+    const versToi = d?.regard === 'toi';
+    if (!regard && !versToi && m.main && distance(m.main, c.pos) < 5 && !c.endormie && d?.tension === undefined) regard = m.main;
     let rival: Vec2 | null = null;
     if (d?.rival === 'joueur') rival = m.main;
     else if (d?.rival) rival = m.objets.get(d.rival)?.pos ?? m.lieux.find((l) => l.id === d.rival)?.pos ?? null;
@@ -269,7 +276,7 @@ const dessiner = (maintenant: number, alpha: number): void => {
       if (l.genre === 'eauProfonde') dansLEau = 1;
       else if (l.genre === 'bassin' || l.genre === 'source') dansLEau = Math.max(dansLEau, 0.45);
     }
-    const scene: Scene = { main: m.main, t: maintenant, lum, regard, rival, porte: c.porte ? m.objets.get(c.porte) ?? null : null, dansLEau, secousses, lueurs };
+    const scene: Scene = { main: m.main, t: maintenant, lum, regard, rival, versToi, porte: c.porte ? m.objets.get(c.porte) ?? null : null, dansLEau, secousses, lueurs };
     const vue = v;
     pieces.push({ y: p.y, dessiner: () => dessinerMune(ctx, c, d, vue, p, scene) });
   }
@@ -435,7 +442,9 @@ const ecrire = (): boolean => {
   } catch { return false; }
 };
 setInterval(() => { if (!rattrapage) ecrire(); }, 30000);
-document.addEventListener('visibilitychange', () => { if (document.hidden && !rattrapage) ecrire(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { annoncer(false); if (!rattrapage) { unPas(performance.now()); ecrire(); } }
+});
 window.addEventListener('pagehide', () => { if (!rattrapage) ecrire(); });
 
 $('sauver').addEventListener('click', () => message(ecrire() ? 'Partie sauvegardée dans ce navigateur. Elle l’est aussi toute seule, toutes les trente secondes.' : 'Ce navigateur refuse le stockage ici : utilise Exporter.'));
@@ -532,8 +541,19 @@ const poursuivreRattrapage = (): void => {
   ($('progres').firstElementChild as HTMLElement).style.width = `${Math.round(100 * (1 - r.reste / r.total))}%`;
   if (r.reste <= 0 || performance.now() > r.limite) finirRattrapage();
 };
+/** Dit à la clairière que le joueur est là, ou qu'il s'en va : elle le sent. */
+let annonce: { pas: number; la: boolean; sim: Simulation } | null = null;
+const annoncer = (la: boolean): void => {
+  if (rattrapage) return;
+  if ((sim.monde.visite !== null) === la) return;
+  // Une seule annonce par pas : elle ne prend effet qu'au pas suivant.
+  if (annonce && annonce.sim === sim && annonce.pas === sim.monde.pas && annonce.la === la) return;
+  annonce = { pas: sim.monde.pas, la, sim };
+  sim.jouer({ pas: sim.monde.pas, genre: 'presence', la });
+};
 // Le bouton ferme toujours : pendant le rattrapage il l'interrompt, après il congédie le récit.
-$('retourOk').addEventListener('click', () => { finirRattrapage(); $('retour').classList.remove('ouvert'); });
+// C'est en la retrouvant que le joueur arrive : elle le remarque à ce moment-là, pas derrière le panneau.
+$('retourOk').addEventListener('click', () => { finirRattrapage(); $('retour').classList.remove('ouvert'); annoncer(true); });
 
 // ───────────────────────── La main : souris, doigt, pincement ─────────────────────────
 
@@ -654,6 +674,8 @@ const boucle = (maintenant: number): void => {
     dernier = maintenant;
     images++;
     if (retraitMain && maintenant > retraitMain) poserMain(null);
+    // Le joueur est devant la clairière dès que la page est visible et que rien ne la masque.
+    if (!document.hidden && !$('retour').classList.contains('ouvert')) annoncer(true);
     if (rattrapage) poursuivreRattrapage();
     else if (vitesse > 0) {
       reste += (ecoule * vitesse) / PAS_MS;
@@ -679,6 +701,8 @@ const gardee = lire();
 if (gardee) {
   try {
     installer(new Simulation(gardee.sauvegarde.graine, fabriquer, gardee.sauvegarde));
+    // Pendant son absence, le joueur n'était pas là : une partie gardée en pleine visite ne doit pas le croire présent.
+    if (sim.monde.visite) sim.jouer({ pas: sim.monde.pas, genre: 'presence', la: false });
     lancerRattrapage(Date.now() - gardee.quand);
     if (!rattrapage) sim.jouer({ pas: sim.monde.pas, genre: 'horloge', heure: heureLocale() });
   } catch { installer(nouvelle(alea(), alea())); }

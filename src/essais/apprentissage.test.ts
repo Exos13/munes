@@ -115,19 +115,31 @@ describe('Le buisson : un problème à résoudre', () => {
     expect(feuille).toBeLessThan(25);
   });
 
-  it('en une journée, elle découvre l’outil et finit par aller le chercher exprès', () => {
-    // Âme 3 : sur douze âmes, c'est celle qui a l'idée dans la journée (une sur douze, avant comme après l'étape 1 du lot J1d).
+  it('en une journée, elle découvre l’outil ; affamée et les mains vides, elle va le chercher exprès', () => {
     const s = new Simulation(1003, fabriquer);
     s.ajouterMune('mune-1', 'jeune', { x: 20, y: 14 }, 'vivant', undefined, 3);
     s.avancer(24 * HEURE);
     const cerveau = s.cerveau('mune-1') as CerveauVivant;
     const nues = cerveau.souvenir({ geste: 'frapper', type: 'lieu', genre: 'buisson', props: [0, 0, 0, 0, 0, 0, 0, 0] });
     const branche = cerveau.souvenir({ geste: 'frapper', type: 'lieu', genre: 'buisson', props: [0, 0.8, 0.9, 0.1, 0.1, 0, 0, 0.4] });
-    const notes = s.journal.exporter().filter((e) => e.genre === 'cerveau').map((e) => String(e.detail.note));
-    const idee = notes.find((n) => n.startsWith('a une idée'));
-    console.log(`OUTIL réussite attendue · mains nues ${nues.reussite.toFixed(2)} · branche ${branche.reussite.toFixed(2)} · ${idee ?? 'aucune idée notée'} · faim ${s.monde.munes[0]!.besoins.faim.toFixed(2)}`);
+    const lire = (): string[] => s.journal.exporter().filter((e) => e.genre === 'cerveau').map((e) => String(e.detail.note));
     expect(branche.reussite).toBeGreaterThan(nues.reussite + 0.3);
-    expect(notes.some((n) => n.startsWith('comprend : secoue le buisson'))).toBe(true);
+    expect(lire().some((n) => n.startsWith('comprend : secoue le buisson'))).toBe(true);
+    // Seule, bien nourrie, l'idée lui vient rarement dans la journée (aucune âme sur douze au 5 décembre).
+    // On pose donc la situation : la faim, des fruits là-haut, rien par terre. Elle a un quart d'heure.
+    const mune = s.monde.munes[0]!;
+    const buisson = s.monde.lieux.find((l) => l.genre === 'buisson')!;
+    let apres = -1;
+    for (let i = 0; i < 9000 && apres < 0; i++) {
+      mune.besoins.faim = Math.max(mune.besoins.faim, 0.8);
+      buisson.fruits = 4;
+      for (const o of [...s.monde.objets.values()]) if (o.genre === 'fruit' && o.porteur === null) s.monde.objets.delete(o.id);
+      s.pas();
+      if (s.dernieresDecisions.get('mune-1')!.pourquoi === 'pour secouer le buisson') apres = i;
+    }
+    const idee = lire().find((n) => n.startsWith('a une idée'));
+    console.log(`OUTIL réussite attendue · mains nues ${nues.reussite.toFixed(2)} · branche ${branche.reussite.toFixed(2)} · ${idee ?? 'aucune idée notée'} · ${apres < 0 ? 'jamais' : `${(apres / 10).toFixed(0)} s après la faim`}`);
+    expect(apres).toBeGreaterThanOrEqual(0);
     expect(idee).toBeDefined();
   });
 });

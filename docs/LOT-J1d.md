@@ -103,8 +103,12 @@ Les étapes 1 et 2 ont été ajoutées le 5 décembre après-midi, avant les out
 reproche de J1b (« une succession de choses », « un programme plutôt qu'une vie »), que de nouveaux
 outils ne corrigeraient pas.
 
+0. **La visite.** Ajoutée le 5 décembre au soir, avant tout le reste : sa présence la met en train,
+   le contact vient vite, elle réagit à ce que la main fait. Un essai de visite à seuils
+   (`src/essais/visite.test.ts`) doit passer avant chaque page redonnée à Flo. Détail dans
+   `docs/DECISIONS.md` et `docs/JOURNAL.md`.
 1. **L'intention visible.** Détail plus bas. Écrite le 5 décembre avec une première version de
-   l'espace de travail et des oscillateurs, publiée, pas encore jouée par Flo.
+   l'espace de travail et des oscillateurs. Jouée par Flo : aucun changement vu, la porte n'est pas passée.
 2. **La demande d'aide.** Détail plus bas.
 3. **Couper et lancer.** Deux outils du joueur. Essai du jouet d'abord : deux minutes sur le cerveau
    témoin ; si le geste n'est pas plaisant sans le cerveau vivant, on le refait avant de brancher.

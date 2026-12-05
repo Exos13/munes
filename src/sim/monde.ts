@@ -55,7 +55,9 @@ export type EntreeJoueur =
   /** La main secoue le buisson : un fruit tombe s'il en reste. */
   | { pas: number; genre: 'secouer'; lieu: string }
   /** Remise à l'heure : l'heure du jour du jeu rejoint celle du joueur. */
-  | { pas: number; genre: 'horloge'; heure: number };
+  | { pas: number; genre: 'horloge'; heure: number }
+  /** Le joueur arrive devant la clairière, ou s'en va. */
+  | { pas: number; genre: 'presence'; la: boolean };
 
 export type EtatMonde = {
   pas: number;
@@ -67,6 +69,8 @@ export type EtatMonde = {
   main: Vec2 | null;
   prochainId: number;
   heure0: number;
+  /** Pas de l'arrivée du joueur et de son dernier geste, tant qu'il est là. */
+  visite?: { arrivee: number; signe: number } | null;
 };
 
 export class Monde {
@@ -79,6 +83,7 @@ export class Monde {
   sons: (Son & { pos: Vec2 })[] = [];
   private sonsNouveaux: (Son & { pos: Vec2 })[] = [];
   main: Vec2 | null = null;
+  visite: { arrivee: number; signe: number } | null = null;
   private prochainId = 1;
   /** Heure du jour au premier pas, de 0 à 24. */
   heure0 = 8;
@@ -99,6 +104,7 @@ export class Monde {
       this.heure0 = graine.heure0 ?? 8;
       this.sons = structuredClone(graine.sons);
       this.main = graine.main ? { ...graine.main } : null;
+      this.visite = graine.visite ? { ...graine.visite } : null;
       this.prochainId = graine.prochainId;
     }
   }
@@ -129,6 +135,7 @@ export class Monde {
       main: this.main,
       prochainId: this.prochainId,
       heure0: this.heure0,
+      visite: this.visite,
     });
   }
 
@@ -226,8 +233,9 @@ export class Monde {
     const porte = c.porte ? this.objets.get(c.porte) : undefined;
     const acteurs: Perception['acteurs'] = [];
     for (const m of this.munes) if (m.id !== c.id && voit(m.pos)) acteurs.push({ id: m.id, genre: 'mune', pos: { ...m.pos } });
-    // La main est grande : à moins de trois cases, elle la sent même sans la regarder.
-    if (this.main && (voit(this.main) || distance(this.main, c.pos) < 3)) acteurs.push({ id: 'joueur', genre: 'main', pos: { ...this.main } });
+    // La main est grande : à moins de six cases, elle la sent même sans la regarder.
+    // Un doigt se pose où il peut ; à trois cases, elle passait à côté sans la remarquer.
+    if (this.main && (voit(this.main) || distance(this.main, c.pos) < 6)) acteurs.push({ id: 'joueur', genre: 'main', pos: { ...this.main } });
     const sons: Son[] = [];
     for (const s of this.sons) {
       if (distance(s.pos, c.pos) > OUIE_PORTEE) continue;
@@ -247,6 +255,7 @@ export class Monde {
       acteurs,
       sons,
       lumiere: this.lumiere(),
+      visite: this.visite ? { depuis: this.pas - this.visite.arrivee, signe: this.pas - this.visite.signe } : null,
     };
   }
 
@@ -453,6 +462,9 @@ export class Monde {
       b.contact = borner(b.contact - 0.001);
       // Dix minutes de présence défont la moitié de l'habitude prise.
       c.accoutumance = borner(c.accoutumance - 0.05 / 600);
+    } else if (this.visite) {
+      // Le joueur est là sans la toucher : le manque ne grandit plus et se calme un peu, sans que l'habitude se défasse.
+      if (b.contact > 0.35) b.contact = borner(b.contact - 0.0003);
     } else {
       const montee = MONTEE.contact * facteur * (0.4 + 1.2 * c.attention);
       b.contact = Math.min(plafond, b.contact + montee);
@@ -480,6 +492,12 @@ export class Monde {
   }
 
   appliquerEntree(e: EntreeJoueur): void {
+    if (e.genre === 'presence') {
+      this.visite = e.la ? { arrivee: this.pas, signe: this.pas } : null;
+      return;
+    }
+    // Tout geste du joueur dit qu'il est encore là.
+    if (this.visite && e.genre !== 'horloge' && !(e.genre === 'main' && !e.vers)) this.visite.signe = this.pas;
     if (e.genre === 'main') {
       this.main = e.vers ? { ...e.vers } : null;
       // Ce que la main tient la suit. Si la main se retire, l'objet reste où il était.

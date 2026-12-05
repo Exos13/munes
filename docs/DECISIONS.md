@@ -315,3 +315,48 @@ Choix faits par Claude en écrivant, à confirmer par Flo après avoir joué.
 - **L'essai de l'outil se joue sur l'âme 3** au lieu de l'âme 6 : les journées ont changé, et l'idée
   d'aller chercher un outil ne vient toujours qu'à une âme sur douze en 24 heures, avant comme après.
 
+## 5 décembre 2026, soir — la visite d'abord
+
+Après dix minutes de jeu, Flo n'a vu aucun changement : il ne se passe pas grand-chose, elle a peur
+de sa main, et lui retirer un fruit ne provoque rien. Mesure faite : pendant une visite, elle était
+au repos plus de la moitié du temps.
+
+### Choix de Flo
+
+- **D'accord pour la proposition de Claude** : un essai de visite à passer avant de lui redonner la
+  page ; sa présence la met en train ; un premier contact rapide ; une réaction à ce que sa main
+  fait devant elle. « Le but est d'avoir un résultat proche de ce que j'attends. »
+- **Pas de nouvel organe tant que la visite ne passe pas** (proposé par Claude, accepté).
+
+### Choix faits par Claude en écrivant, à confirmer par Flo après avoir joué
+
+- **La présence du joueur est une entrée du jeu** (`presence`), envoyée par la page dès qu'elle est
+  visible et que rien ne la masque. Elle est journalisée et rejouable comme les autres entrées.
+- **Elle le remarque quand il arrive** : elle lève les yeux vers lui ; confiante, elle lui fait
+  fête. Une sieste de plein jour s'interrompt à son arrivée. La nuit, elle dort ; une caresse la réveille.
+- **Sa présence la met en train**, pleinement pendant cinq minutes après son dernier geste, puis de
+  moins en moins s'il ne fait que regarder : se poser l'attire moins, jouer, toucher, se promener
+  l'attirent plus, elle se lasse moins de ce qu'elle connaît, ses repos sont plus courts, elle ne
+  fait pas la sieste sauf vraie fatigue. Le repos se rattrape quand il n'est pas là.
+- **Sa présence calme le manque de contact** sans le combler (plancher à 0,35) ; la tristesse se
+  dissipe en quelques minutes au lieu d'un quart d'heure.
+- **Près de la main, elle ne reste plus plantée** : une suite de petites conduites de une à trois
+  secondes, tirées selon sa confiance et son humeur (observer, s'avancer d'un pas, tourner autour,
+  renifler, lever les yeux vers lui, sautiller). La suite est tirée au sort, pas apprise.
+- **La confiance se gagne en une à trois minutes de main calme** au lieu d'un quart d'heure, et la
+  distance qu'elle garde est plus courte.
+- **Ce qui l'effraie** : une main qui lui fonce dessus ou qui s'agite tout contre elle (moins de
+  1,8 case). Plus une main simplement rapide à trois cases. La main qui saisit une chose ne
+  l'effraie pas. Dans la page, sans rien tenir, la main suit le doigt à douze cases par seconde au plus.
+- **La main lui prend ce qu'elle allait chercher** : elle s'arrête, regarde, puis réclame (un appel,
+  les bras tendus vers la chose). Si on le lui rend dans la minute et demie, sa confiance monte et
+  c'est noté au carnet.
+- **Un moyen connu de faire tomber à manger est un remède, même s'il rate souvent.** C'était la vraie
+  cause des famines : elle partait explorer des heures au lieu de réessayer.
+- **Seuils de l'essai de visite** (`src/essais/visite.test.ts`), sur une Müne d'un jour, dix minutes :
+  main posée, au repos moins de 35 %, jamais plus d'une minute de suite, une conduite tournée vers
+  la main dans les deux minutes, plus de 15 % du temps pour le joueur, aucune minute sans rien de
+  notable, peur moins de 10 % ; seulement regardée, au repos moins de 50 % et moins que sans lui.
+- **L'essai de l'outil pose la situation** (faim, fruits là-haut, rien par terre) au lieu d'attendre
+  que l'idée vienne seule : seule et bien nourrie, elle ne vient à aucune âme sur douze en un jour.
+

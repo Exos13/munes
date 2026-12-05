@@ -72,6 +72,8 @@ export type Scene = {
   regard: Vec2 | null;
   /** L'autre chose qu'elle envisage quand elle hésite, dans le monde. */
   rival: Vec2 | null;
+  /** Elle lève les yeux vers le joueur, hors de la clairière. */
+  versToi?: boolean;
   porte: Objet | null;
   dansLEau: number;
   secousses: Map<string, number>;
@@ -120,7 +122,12 @@ export const dessinerMune = (c: Ctx, corps: Corps, d: Decision | undefined, v: V
   v.peurAvant = peurVraie;
   v.raison = raison;
   // Aux aguets : un bruit, la main qui arrive. Sur le départ : elle regarde où elle va avant d'y aller.
-  const auxAguets = raison === 'dresse les antennes' || raison === 'regarde la main' || raison === 'remarque quelque chose' ? 1 : 0;
+  const auxAguets = raison === 'dresse les antennes' || raison === 'regarde la main' || raison === 'remarque quelque chose' || raison === 'te remarque' || raison === 'te regarde faire' || raison === 'te regarde' || raison === 'se réveille' ? 1 : 0;
+  // Ce qu'elle fait pour le joueur : lui faire fête, sautiller près de sa main, la renifler, réclamer ce qu'il lui a pris.
+  const fete = raison === 'te fait fête' ? 1 : 0;
+  const sautille = raison === 'sautille' ? 1 : 0;
+  const renifle = raison === 'renifle la main' ? 1 : 0;
+  const reclame = raison === 'réclame' ? 1 : 0;
   // Hésitation : deux envies se disputent la place. Surprise : ce qui arrive contredit ce qu'elle attendait.
   v.hesite += ((raison === 'hésite' ? borne(((d?.tension ?? 0) - 0.3) * 2.2) : 0) - v.hesite) * Math.min(1, dt * 5);
   v.etonne += ((d?.surprise ?? 0) - v.etonne) * Math.min(1, dt * (d?.surprise ? 14 : 4));
@@ -182,7 +189,7 @@ export const dessinerMune = (c: Ctx, corps: Corps, d: Decision | undefined, v: V
   const mange = raison === 'mange';
   const boit = raison.startsWith('boit');
   const tend = raison === 'touche' || raison === 'prend' || raison === 'pose' || raison === 'verse' || raison === 'remplit';
-  const appelle = geste === 'appeler' || (raison === 'appelle');
+  const appelle = geste === 'appeler' || (raison === 'appelle') || reclame > 0;
   const guette = raison === 'guette une réponse';
   const soulage = raison === 'se soulage';
   const panique = raison === 'se sauve de l’eau' || peur > 0.75;
@@ -202,14 +209,18 @@ export const dessinerMune = (c: Ctx, corps: Corps, d: Decision | undefined, v: V
   const pas = Math.sin(v.cycle);
   let bond = Math.abs(pas) * (0.085 + 0.07 * course - 0.04 * flane) * marche + saut * 0.22 + sursaut * 0.16;
   if (joie > 0.55 && marche < 0.1 && !dort && v.assise < 0.3) bond += Math.abs(Math.sin(t * 0.0075)) * 0.07 * (joie - 0.55) * 2.2;
+  // Petits bonds sur place : de joie quand il arrive, d'entrain près de sa main, d'impatience quand elle réclame.
+  bond += Math.abs(Math.sin(t * 0.011)) * (0.2 * fete + 0.13 * sautille + 0.09 * reclame);
   let sy = 1 + souffle + etire * 0.1 - (1 - Math.abs(pas)) * 0.05 * marche - v.assise * 0.14 - (soulage ? 0.16 : 0) - peur * 0.06 - tristesse * 0.04 - coup * 0.06 + (guette ? 0.05 : 0) + (appelle ? 0.07 : 0)
     + auxAguets * 0.06 - surLeDepart * 0.05 - crainte * 0.07 + caressee * Math.sin(t * 0.012) * 0.03 - recule * 0.04
-    + etonne * 0.09 - hesite * 0.03;
+    + etonne * 0.09 - hesite * 0.03 + fete * 0.05 + renifle * Math.sin(t * 0.02) * 0.02;
   let sx = 1 - souffle * 0.7 - etire * 0.05 + (1 - Math.abs(pas)) * 0.04 * marche + v.assise * 0.1 + colere * 0.05 + coup * 0.05;
   let penche = v.face * (0.09 + 0.13 * course) * marche + Math.sin(t * 0.0012) * 0.025 * (1 - marche) + danse * 0.16
     + v.face * surLeDepart * 0.1 - coteMain * crainte * 0.14 + coteMain * elanVersMain * 0.08 + coteMain * caressee * 0.1 - coteMain * recule * 0.12 + v.face * (boit ? 0.42 : tend ? 0.2 : 0) + v.face * coup * 0.14 + tristesse * 0.05
     // Elle balance d'une envie à l'autre : le poids passe d'un pied sur l'autre. Surprise, elle a un mouvement de recul.
-    + hesite * Math.sin(t * 0.0042) * 0.07 * (1 - marche) - v.face * etonne * 0.1;
+    + hesite * Math.sin(t * 0.0042) * 0.07 * (1 - marche) - v.face * etonne * 0.1
+    // Elle se penche vers la main pour la renifler, ou vers ce qu'elle réclame.
+    + coteMain * (renifle * 0.2 + reclame * 0.12) + fete * Math.sin(t * 0.011) * 0.06;
   let tremble = (Math.sin(t * 0.09) * 0.012 + Math.sin(t * 0.13) * 0.008) * Math.max(peur, frisson);
   let couche = 0;
   if (dort) { couche = 1; sy = 0.6 + souffle; sx = 1.22 - souffle * 0.5; penche = 0; bond = 0; tremble = 0; }
@@ -287,6 +298,11 @@ export const dessinerMune = (c: Ctx, corps: Corps, d: Decision | undefined, v: V
     // Elle hésite : les mains se rejoignent devant elle et se tortillent. Surprise : elles s'écartent.
     if (hesite > 0.25 && !sc.porte) { m[0] = mel(m[0], cote * (0.06 + 0.02 * Math.sin(t * 0.009 + i * 2.5)), hesite); m[1] = mel(m[1], cy + 0.14 + 0.02 * Math.sin(t * 0.011 + i), hesite); }
     if (etonne > 0.2 && !sc.porte) { m[0] = mel(m[0], cote * 0.5, etonne); m[1] = mel(m[1], cy - 0.08, etonne); }
+    // Les bras en l'air pour lui faire fête ; tendus vers la main quand elle réclame ou renifle.
+    if (fete) { m[0] = cote * (0.44 + 0.05 * Math.sin(t * 0.02 + i * 2)); m[1] = cy - 0.62 + 0.08 * Math.sin(t * 0.022 + i); }
+    if (sautille && !sc.porte) { m[0] = cote * 0.46; m[1] = cy - 0.12 + 0.08 * Math.sin(t * 0.022 + i); }
+    if (reclame) { m[0] = coteMain * (0.5 + 0.04 * i); m[1] = cy - 0.2 + 0.06 * Math.sin(t * 0.03 + i * 2); }
+    if (renifle && i === (coteMain > 0 ? 1 : 0)) { m[0] = coteMain * 0.56; m[1] = cy + 0.1; }
     if (dort) { m[0] = cote * 0.25 + 0.1; m[1] = cy + 0.25; }
   }
   const active = mains[devant]!;
@@ -391,6 +407,8 @@ export const dessinerMune = (c: Ctx, corps: Corps, d: Decision | undefined, v: V
     }
     if (anxiete > 0.4) rx += Math.sin(t * 0.011) * 0.025 * anxiete;
     if (soulage) rx = -v.face * 0.035;
+    // Les yeux levés vers le joueur.
+    if (sc.versToi) { rx = 0; ry = -0.022; }
     v.rx += (rx - v.rx) * Math.min(1, dt * 16);
     v.ry += (ry - v.ry) * Math.min(1, dt * 16);
     rx = v.rx;
@@ -401,7 +419,7 @@ export const dessinerMune = (c: Ctx, corps: Corps, d: Decision | undefined, v: V
     let ouvert = 1 - 0.42 * Math.max(ennui, tristesse * 0.8, borne((lasse - 0.5) * 2)) - baille * 0.6;
     ouvert = Math.max(0.3, ouvert) * (1 - clin);
     const ravie = joie > 0.78 || caressee > 0;
-    const grand = 1 + 0.2 * peur + 0.14 * sursaut + 0.07 * auxAguets + 0.06 * crainte + 0.2 * etonne;
+    const grand = 1 + 0.2 * peur + 0.14 * sursaut + 0.07 * auxAguets + 0.06 * crainte + 0.2 * etonne + 0.1 * fete + (sc.versToi ? 0.06 : 0);
     for (const cote of [-1, 1]) {
       const ex = fx + cote * 0.165;
       const ey = fy;
