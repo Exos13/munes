@@ -116,8 +116,9 @@ describe('Le buisson : un problème à résoudre', () => {
   });
 
   it('en une journée, elle découvre l’outil et finit par aller le chercher exprès', () => {
-    const s = new Simulation(1006, fabriquer);
-    s.ajouterMune('mune-1', 'jeune', { x: 20, y: 14 }, 'vivant', undefined, 6);
+    // Âme 3 : sur douze âmes, c'est celle qui a l'idée dans la journée (une sur douze, avant comme après l'étape 1 du lot J1d).
+    const s = new Simulation(1003, fabriquer);
+    s.ajouterMune('mune-1', 'jeune', { x: 20, y: 14 }, 'vivant', undefined, 3);
     s.avancer(24 * HEURE);
     const cerveau = s.cerveau('mune-1') as CerveauVivant;
     const nues = cerveau.souvenir({ geste: 'frapper', type: 'lieu', genre: 'buisson', props: [0, 0, 0, 0, 0, 0, 0, 0] });

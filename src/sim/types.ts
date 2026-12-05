@@ -82,6 +82,15 @@ export type Decision = {
   /** Éveil, de 0 (somnolente) à 1 (très vive), et confiance envers la main, de 0 à 1 : pour le jeu d'acteur. */
   eveil?: number;
   confiance?: number;
+  /** Son tempo propre, pour le jeu d'acteur : phase du souffle (0 à 1), compte des battements d'agitation, élan (0 à 1). */
+  rythme?: { souffle: number; battement: number; elan: number };
+  /** Dispute dans l'espace de travail : de 0 (une envie domine) à 1 (deux envies à égalité). */
+  tension?: number;
+  /** L'autre chose qu'elle envisage pendant qu'elle hésite : ce qu'elle regarderait, et où elle irait. */
+  rival?: string | null;
+  rivalVers?: Vec2;
+  /** Surprise du moment, de 0 à 1 : ce qui vient d'arriver contredit ce qu'elle attendait. */
+  surprise?: number;
 };
 
 export const EMOTIONS = ['joie', 'peur', 'colere', 'tristesse', 'ennui', 'anxiete'] as const;

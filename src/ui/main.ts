@@ -121,7 +121,8 @@ const signeDe = (note: string): string =>
     : note.includes('n’y arrive pas') || note.startsWith('se ravise') ? '?' : '!';
 
 /** Ce qui mérite d'être dit au joueur : les vraies découvertes et ce qui touche à la relation. */
-const digne = (texte: string): boolean => !texte.startsWith('se ravise');
+/** Ce qui va au fil et en bulle. Une hésitation se lit sur son corps : elle reste dans le carnet. */
+const digne = (texte: string): boolean => !texte.startsWith('se ravise') && !texte.startsWith('hésite');
 
 const afficherNote = (texte: string): void => {
   const fil = $('fil');
@@ -257,14 +258,18 @@ const dessiner = (maintenant: number, alpha: number): void => {
     if (d?.regard === 'joueur') regard = m.main;
     else if (d?.regard) regard = m.objets.get(d.regard)?.pos ?? m.lieux.find((l) => l.id === d.regard)?.pos ?? null;
     else if (d?.vers && d.geste !== 'aller') regard = d.vers;
-    if (!regard && m.main && distance(m.main, c.pos) < 5 && !c.endormie) regard = m.main;
+    if (!regard && m.main && distance(m.main, c.pos) < 5 && !c.endormie && d?.tension === undefined) regard = m.main;
+    let rival: Vec2 | null = null;
+    if (d?.rival === 'joueur') rival = m.main;
+    else if (d?.rival) rival = m.objets.get(d.rival)?.pos ?? m.lieux.find((l) => l.id === d.rival)?.pos ?? null;
+    if (!rival && d?.rivalVers) rival = d.rivalVers;
     let dansLEau = 0;
     for (const l of m.lieux) {
       if (distance(l.pos, c.pos) > l.rayon) continue;
       if (l.genre === 'eauProfonde') dansLEau = 1;
       else if (l.genre === 'bassin' || l.genre === 'source') dansLEau = Math.max(dansLEau, 0.45);
     }
-    const scene: Scene = { main: m.main, t: maintenant, lum, regard, porte: c.porte ? m.objets.get(c.porte) ?? null : null, dansLEau, secousses, lueurs };
+    const scene: Scene = { main: m.main, t: maintenant, lum, regard, rival, porte: c.porte ? m.objets.get(c.porte) ?? null : null, dansLEau, secousses, lueurs };
     const vue = v;
     pieces.push({ y: p.y, dessiner: () => dessinerMune(ctx, c, d, vue, p, scene) });
   }

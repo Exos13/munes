@@ -1,5 +1,93 @@
 # Journal d'avancement
 
+## 5 décembre 2026, après-midi — J1d étape 1 : espace de travail, oscillateurs, intention visible
+
+Flo a accepté de fondre une première version de l'espace de travail et des oscillateurs dans
+l'étape 1, et fixé le plafond de l'API à 0,10 € par jour. Choix de conception dans `docs/DECISIONS.md`.
+
+### Fait
+
+- `src/cerveau/organes/espace.ts` : les envies se disputent la place (accumulateurs concurrents à
+  fuite). Le choix n'est plus un tirage d'un coup : il prend du temps, et ce temps dépend de l'écart
+  entre les envies. Pendant ce temps elle regarde ce qui mène, s'y engage à demi, se ravise.
+- `src/cerveau/organes/oscillateurs.ts` : quatre horloges propres à chaque âme (souffle, attention,
+  agitation, élan), couplées entre elles et à l'éveil.
+- `vivant.ts` : délibération, surprise (attente contredite), arrêt devant une chose jamais vue,
+  « poser pour avoir les mains libres », lassitude de secouer séparée de celle de frapper.
+- `Decision` : `rythme`, `tension`, `rival`, `rivalVers`, `surprise`, pour le jeu d'acteur et, plus
+  tard, pour l'interprète.
+- Page : le corps immobile se tourne après les yeux ; le regard glisse au lieu de sauter ; pose
+  d'hésitation (mains jointes, une antenne vers chaque envie, balancement, coups d'œil vers l'autre
+  chose) ; pose de surprise (yeux agrandis, bouche ronde, bras écartés, recul) ; souffle et petits
+  gestes au repos réglés sur ses horloges.
+- Essais : `src/essais/intention.test.ts` (sept essais). 41 essais passent, en cinq minutes environ.
+- Outils : `outils/rythme.ts` (hésitations, surprises, tempo), `outils/outils-et-faim.ts` (outils
+  compris, idée, faim, âme par âme).
+- Page publiée sur le même artefact (`npm run build`, deux fichiers, ancien script retiré).
+
+### Mesures (quatre âmes, 24 heures seules, `npx vite-node outils/rythme.ts 1,2,5,6 24`)
+
+- **Hésitations visibles** (1,5 s ou plus, avec changement de meneuse, enjeu réel) : 5 à 14 par heure
+  d'éveil selon l'âme, soit une toutes les quatre à douze minutes ; 1,5 à 4,8 secondes ; 0,2 à 0,5 %
+  du temps d'éveil ; 9 à 27 % d'entre elles comportent des pas vers l'une des deux choses.
+- **Temps passé à se décider** : 4 à 7 % de l'éveil ; une décision ordinaire prend 0,7 seconde.
+- **Surprises** : 3 à 41 par jour. **Choses remarquées** : 29 à 88 par jour.
+- **Tempo** : souffle de 2,9 à 4,5 secondes, attention de 1,8 à 2,5 secondes, agitation de 6 à
+  12 secondes, élan de 26 à 29 minutes.
+- **Journées** : sommeil 20 à 26 %, repos 53 à 61 %, comme avant l'étape (20 à 27 % et 53 à 65 %).
+- **Douze âmes, 24 heures** (`outils/outils-et-faim.ts`) : aucune au-dessus de 0,9 de faim, pire faim
+  de 0,33 à 0,55 (0,38 à 0,83 avant l'étape). Une âme a eu froid à 1,00 pendant une minute.
+- **Coût d'un pas** : 39 microsecondes contre 26, parce qu'elle remet en question ce qu'elle fait
+  plus souvent selon son horloge d'attention. Le rattrapage d'absence rejoue donc moins de temps
+  dans ses six secondes.
+
+### Défauts trouvés en chemin
+
+- **Version intermédiaire ratée** : la délibération réveillait une Müne endormie à chaque somme
+  achevé, d'où 23 000 décisions par jour et un tiers de l'éveil passé à se décider. Corrigé.
+- **Boucle de sommeil, antérieure à cette étape et toujours là** : la nuit, reposée, son envie de
+  dormir s'achève aussitôt et se rechoisit aussitôt, jusqu'à 150 000 fois par jour. Sans effet
+  visible, mais c'est du calcul perdu et un signe que « dormir sans besoin » est mal posé.
+- **Famine, une chose inutile en main** : antérieure elle aussi, apparue sur 2 parties sur 16 avec
+  les nouveaux organes contre 0 sur 14 avant. L'écart n'est pas probant, la cause oui : elle ne
+  pouvait ni secouer à mains nues ni lâcher ce qu'elle tenait, et partait explorer sans fin. Corrigé
+  par les deux changements notés dans les décisions.
+
+### Regard critique
+
+- **Je n'ai pas vu la page en mouvement.** Les poses sont vérifiées sur captures, la page chargée
+  sans erreur sur un téléphone émulé. Si l'hésitation se lit en vitesse normale, seul Flo peut le dire.
+- **La pose d'hésitation est discrète** sur image fixe : mains jointes et antennes à peine écartées.
+- **Beaucoup d'hésitations sont entre deux gestes sur la même chose** (prendre ou frapper la
+  branche) : le regard n'a alors rien à alterner. Les plus lisibles, entre deux endroits, sont une
+  minorité que je n'ai pas comptée.
+- **Une à deux hésitations par visite de dix minutes** : c'est rare comme demandé, peut-être trop
+  pour être remarqué.
+- **L'élan ne se voit pas dans les mesures** : l'activité par tranche de cinq minutes varie autant
+  avec ou sans oscillateurs. Aujourd'hui ils donnent un tempo au souffle, aux petits gestes et à
+  l'attention, pas des périodes d'activité.
+- **Avec enjeu, le choix est devenu presque toujours celui de la meilleure envie** ; la variété
+  vient des choix sans enjeu. Le trait « température » du génome pèse donc moins qu'avant sur ce
+  qui compte.
+- **L'espace de travail ne diffuse encore qu'à la volonté et à l'affichage.** Mémoire et émotions n'y
+  sont pas branchées : c'est une concurrence pour l'action, pas encore un espace commun aux organes.
+- **Les outils sont compris beaucoup plus tôt** (dès la première heure pour la plupart, contre trois
+  à onze heures) depuis que secouer n'est plus freiné par la lassitude du tambour. Cela retire peut-être
+  au joueur le plaisir de montrer. À juger par Flo.
+- **L'idée d'aller chercher un outil reste rare** : une âme sur douze en 24 heures.
+- **Une surprise sans le joueur est rare et peu spectaculaire** ; celle qu'il provoque en retirant
+  un fruit n'est vérifiée que par un essai automatique.
+- **Sauvegardes anciennes** : elles se rechargent (horloges tirées de l'âme), sans avoir été essayées dans la page.
+
+### Prochaine tâche
+
+1. Avis de Flo sur la page en vitesse normale, sans panneau : voit-il l'intention avant le geste,
+   l'hésitation, la surprise quand il retire un fruit ?
+2. Selon son avis : renforcer la pose, ou la fréquence, ou passer à l'étape 2 (la demande d'aide).
+3. Dus : boucle de sommeil, élan sans effet mesurable, diffusion de l'espace de travail aux autres organes.
+
+---
+
 ## 5 décembre 2026, après-midi — conception : les cinq preuves, l'interprète
 
 Aucun code dans cette session. Flo s'est demandé si un modèle de langue placé comme cerveau ferait

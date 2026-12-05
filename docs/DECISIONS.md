@@ -272,5 +272,46 @@ Discussion de conception, sans code. Flo s'est demandé si une Müne pilotée pa
   au-delà, ou sans réseau, elle babille. La clé n'entre ni dans le dépôt ni dans la page publiée.
 
 Encore ouvert : où vit la clé (relais côté serveur, ou clé saisie dans la page pour les seuls
-essais de Flo), et le montant du plafond quotidien (proposition : 0,10 €).
+essais de Flo).
+
+### Choix de Flo, 14 h
+
+- **Plafond quotidien de dépense pour l'API : 0,10 €.**
+- **L'espace de travail et les oscillateurs entrent dans l'étape 1 du lot J1d**, quitte à repousser
+  couper et lancer : l'hésitation doit naître du cerveau, pas de deux notes proches.
+
+## 5 décembre 2026, après-midi — étape 1 du lot J1d : espace de travail, oscillateurs
+
+Choix faits par Claude en écrivant, à confirmer par Flo après avoir joué.
+
+- **Espace de travail = concurrence entre les envies** (`src/cerveau/organes/espace.ts`). Les quatre
+  meilleures envies ont chacune une activation qui monte selon ce qu'elles valent, retombe d'elle-même
+  et se fait rabattre par les autres. La première au seuil devient ce qu'elle fait. Une envie qui
+  domine passe en une demi-seconde ; deux envies à égalité se tiennent en respect plusieurs secondes.
+  Le tirage d'un coup parmi les meilleures reste comme repli.
+- **Elle n'hésite que si l'enjeu est là.** Quand rien ne compte vraiment, l'agitation est quadruplée
+  et le hasard tranche vite. « Hésite » ne se dit et ne se joue que si la meilleure envie vaut quelque chose.
+- **À demi décidée, elle fait déjà quelques pas** vers ce qui mène ; si la meneuse change, elle
+  s'arrête et se retourne.
+- **Endormie, elle ne délibère pas** : le choix se fait d'un coup, comme avant, pour ne pas la réveiller.
+- **La surprise est une attente contredite**, pas une première fois : il faut qu'elle ait cru savoir.
+  Elle se mesure contre ce qu'elle pouvait espérer vu son état. Trois cas : un geste connu qui donne
+  autre chose, un échec là où elle se donnait plus de six chances sur dix, une chose disparue de
+  l'endroit où elle allait la chercher. Le joueur peut donc la surprendre.
+- **Une chose jamais vue l'arrête un instant** (« remarque quelque chose »), puis elle reprend ou change d'avis.
+- **Oscillateurs** (`src/cerveau/organes/oscillateurs.ts`) : quatre horloges dont les périodes
+  viennent de l'âme (souffle, attention, agitation, élan). L'attention remplace le « tous les vingt
+  pas » pour remettre en question ce qu'elle fait ; le souffle et les petits gestes au repos suivent
+  ses horloges à l'écran ; l'élan pèse un peu sur l'envie de se poser.
+- **Interrupteurs** : `vivant-sans-espace`, `vivant-sans-oscillateurs`, cumulables. Les deux coupés,
+  le cerveau donne les mêmes journées qu'avant l'étape (vérifié sur deux âmes, 24 heures), aux deux
+  corrections ci-dessous près.
+- **Deux corrections du cerveau d'avant**, faites parce qu'une âme sur huit environ restait affamée
+  des heures une chose inutile en main :
+  1. poser ce qu'elle tient a désormais une valeur quand cela ne fait pas tomber les fruits (« pour
+     avoir les mains libres ») ; c'est un troisième enchaînement écrit du plan ;
+  2. se lasser de frapper pour le plaisir ne la lasse plus de secouer le buisson.
+- **Les hésitations ne vont ni au fil ni en bulle** : elles se lisent sur son corps et restent dans le carnet.
+- **L'essai de l'outil se joue sur l'âme 3** au lieu de l'âme 6 : les journées ont changé, et l'idée
+  d'aller chercher un outil ne vient toujours qu'à une âme sur douze en 24 heures, avant comme après.
 

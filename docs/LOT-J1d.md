@@ -103,7 +103,8 @@ Les étapes 1 et 2 ont été ajoutées le 5 décembre après-midi, avant les out
 reproche de J1b (« une succession de choses », « un programme plutôt qu'une vie »), que de nouveaux
 outils ne corrigeraient pas.
 
-1. **L'intention visible.** Détail plus bas.
+1. **L'intention visible.** Détail plus bas. Écrite le 5 décembre avec une première version de
+   l'espace de travail et des oscillateurs, publiée, pas encore jouée par Flo.
 2. **La demande d'aide.** Détail plus bas.
 3. **Couper et lancer.** Deux outils du joueur. Essai du jouet d'abord : deux minutes sur le cerveau
    témoin ; si le geste n'est pas plaisant sans le cerveau vivant, on le refait avant de brancher.
@@ -134,6 +135,10 @@ fasse, et la voir changer d'avis.
   conflit entre attirance et crainte.
 - **La surprise se voit** : quand ce qui arrive contredit ce qu'elle attendait, un sursaut, un
   arrêt, un regard. La mesure existe déjà dans le cerveau.
+
+Décidé par Flo le 5 décembre : cette étape comprend une première version de l'espace de travail
+(les envies s'y disputent la place) et des oscillateurs (son tempo propre). État et mesures dans
+`docs/JOURNAL.md`, choix de conception dans `docs/DECISIONS.md`.
 
 Regard critique d'avance : c'est du jeu d'acteur autant que du cerveau, donc du travail de dessin et
 de rythme ; mal réglé, cela donne une créature agitée, pas vivante. À juger en vitesse normale,
@@ -205,7 +210,7 @@ pendant la visite, sans panneau.
 - Ce que retient une Müne témoin d'une blessure, quand il y en aura deux.
 - Garde-fou contre le coup involontaire au doigt, sans retirer le risque.
 - Quand la mort arrivera : définitive ou non.
-- Montant du plafond quotidien de dépense pour l'API (proposition : 0,10 €).
+- Plafond quotidien de dépense pour l'API : 0,10 €, décidé par Flo le 5 décembre.
 - Où vit la clé de l'API. Elle ne doit être ni dans le dépôt ni dans la page publiée, où n'importe
   qui pourrait la lire. Deux voies : un petit relais côté serveur qui garde la clé et applique le
   plafond, ou une clé saisie dans la page et gardée sur l'appareil, pour les essais de Flo seulement.
