@@ -1,5 +1,26 @@
 # Journal d'avancement
 
+## 5 décembre 2026, matin — conception : le lot J1d
+
+Aucun code dans cette session. Flo a demandé si le jeu pouvait se modifier lui-même selon le désir
+d'une Müne (les champignons), puis une synthèse de toute la discussion et son regroupement en lot.
+Écrit : `docs/LOT-J1d.md` (synthèse, lot en cinq étapes, porte, questions ouvertes) et la décision
+du 5 décembre dans `docs/DECISIONS.md`.
+
+### Regard critique
+
+- **Le lot est gros** : cinq étapes dont deux (imitation, monde qui s'étend) sont des morceaux de
+  cerveau entiers. Il faudra le jouer étape par étape, pas le livrer d'un bloc.
+- **L'étape 5 dépend de l'API** pour sa forme complète ; son repli sans API doit être écrit d'abord.
+- **Le buisson de J1c n'a toujours pas été joué par Flo.**
+
+### Prochaine tâche
+
+Étape 1 du lot : couper et lancer, avec l'essai du jouet. L'ordre de `docs/LOT-J1d.md` remplace les
+listes « Prochaine tâche » plus bas.
+
+---
+
 ## 4 décembre 2026, nuit — J1c, un problème à résoudre : le buisson
 
 Flo, de retour après 2,7 heures : **une fenêtre « elle a vécu sans toi » impossible à fermer**, donc

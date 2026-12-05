@@ -215,3 +215,16 @@ gestion » ne suffise pas à plaire, la progression étant plus lente que dans L
 - **Un geste peut être retenu pour ce qu'il fait apparaître**, pas seulement pour ce qu'il change en elle.
 - **Le retour d'absence ne bloque jamais** : bouton présent d'emblée, six secondes au plus, le reste est sauté.
 
+
+## 5 décembre 2026 — le monde qui s'étend, et le lot J1d
+
+- **Piste expérimentale retenue par Flo : le monde qui s'étend.** Le désir d'une Müne pour une chose
+  qu'elle ne peut pas encore employer (son exemple : les champignons) fait naître une nouvelle loi
+  du monde : ramasser, puis manger, et ainsi de suite.
+- **Forme retenue (proposée par Claude)** : pas de code réécrit en cours de jeu. Le monde est fait
+  de lois en données ; la réflexion nocturne en propose une dans un format strict ; le jeu la
+  vérifie, la simule, puis l'ajoute à cette partie. La loi est stockée dans la sauvegarde et jamais
+  régénérée, pour garder le déterminisme. Interrupteur et repli sans API.
+- **Le désir doit venir du cerveau**, mesuré et journalisé, pas inventé par le modèle de langue.
+- **Tout ce qui a été discuté les 4 et 5 décembre forme un lot, J1d** : couper et lancer, blessure,
+  soin, imitation, monde qui s'étend. Détail et synthèse dans `docs/LOT-J1d.md`.
