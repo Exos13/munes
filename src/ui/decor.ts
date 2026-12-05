@@ -488,6 +488,17 @@ export const dessinerNid = (c: Ctx, l: Lieu, devant: boolean): void => {
       c.fill();
     }
   }
+  // Les feuilles qu'on y a posées : un coussin vert qui déborde un peu.
+  if (!devant) {
+    for (let i = 0; i < (l.garni ?? 0) * 3; i++) {
+      const a = h2(i, 7, 62) * 6.28;
+      const d = (0.25 + h2(i, 8, 62) * 0.6) * r;
+      c.fillStyle = i % 3 === 0 ? '#7fbf52' : i % 3 === 1 ? '#5fa648' : '#a5d46e';
+      c.beginPath();
+      c.ellipse(x + Math.cos(a) * d, y + Math.sin(a) * d * APLAT - 0.04, 0.36, 0.17, a, 0, 6.3);
+      c.fill();
+    }
+  }
   // Bord tressé : l'arrière se dessine avant elle, l'avant après.
   const n = 22;
   for (let i = 0; i < n; i++) {

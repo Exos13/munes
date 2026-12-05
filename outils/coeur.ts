@@ -50,8 +50,8 @@ for (let h = 8; h < 8 + JOURS * 24; h++) {
 }
 // Elle s'arrête en fin d'après-midi, les Münes éveillées, la main partie.
 s.avancer(9 * 36000);
-// Si l'une fait la sieste à ce moment-là, on attend son réveil, deux heures au plus.
-for (let i = 0; i < 72000 && s.monde.munes.some((c) => c.endormie); i++) s.pas();
+// Le cœur du jeu s'ouvre sur des Münes éveillées et reposées : on attend ce moment, six heures au plus.
+for (let i = 0; i < 6 * 36000 && s.monde.munes.some((c) => c.endormie || c.besoins.sommeil > 0.3); i++) s.pas();
 // Le carnet garde ce qu'elles ont appris en trois jours : le journal allégé ne le contient plus.
 const carnet: { t: number; heure: number; texte: string; qui: string }[] = [];
 for (const c of s.monde.munes) {

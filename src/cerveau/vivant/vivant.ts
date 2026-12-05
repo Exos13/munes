@@ -121,7 +121,7 @@ export type EtatVivant = {
   eveil: number;
   mainAvant: Vec2 | null;
   mainPas: number;
-  interets: [string, { pas: number; frappe: boolean }][];
+  interets: [string, { pas: number; frappe: boolean; social?: boolean }][];
   attention: Attention | null;
   attDernier: Record<string, number>;
   allureCourante: number;
@@ -172,6 +172,8 @@ const TENUE: Partial<Record<Geste, number>> = { manger: 25, boire: 20, prendre: 
 const JEUX = new Set<Geste>(['frapper', 'prendre', 'poser', 'toucher', 'verser', 'remplir']);
 /** Secouer le buisson sans rien tenir : la même expérience qu'avec un outil, mais « rien » en main. */
 const MAINS_NUES = [0, 0, 0, 0, 0, 0, 0, 0];
+/** Ce à quoi ressemble un fruit : ce qu'elle voit tomber quand l'autre secoue le buisson. */
+const FRUIT_VU = [0, 0.3, 0.1, 0.2, 0.1, 0, 0.9, 0.1];
 /** Chance de réussir en s'y reprenant à trois fois. */
 const obstinee = (chance: number): number => 1 - (1 - chance) ** 3;
 /** Sorte de geste, pour la lassitude. Secouer le buisson n'est pas frapper pour le plaisir : se lasser du tambour ne doit pas l'empêcher de se nourrir. */
@@ -235,7 +237,7 @@ export class CerveauVivant implements Cerveau {
   private mainPas = -1000;
   private mainVitesse = 0;
   /** Ce que la main a touché ou fait sonner l'intéresse un moment. */
-  private interets = new Map<string, { pas: number; frappe: boolean }>();
+  private interets = new Map<string, { pas: number; frappe: boolean; social?: boolean }>();
   private attention: Attention | null = null;
   private attDernier: Record<string, number> = {};
   private allureCourante = 0.3;
@@ -483,6 +485,7 @@ export class CerveauVivant implements Cerveau {
       this.autrePas = this.compte;
       this.autrePos = { ...autre.pos };
     }
+    if (!p.soi.endormie) for (const a of p.acteurs) if (a.genre === 'mune' && a.geste) this.regarderFaire(a);
     // La main du joueur : sa façon de bouger fait ou défait la confiance.
     const main = p.acteurs.find((a) => a.genre === 'main');
     if (main) {
@@ -624,7 +627,7 @@ export class CerveauVivant implements Cerveau {
     let mode: Balle['mode'] = 'tape';
     if (deLaMain && this.confiance >= 0.6) {
       const r = this.memoire.rappeler({ geste: 'poser', type: 'main', genre: 'rapporte' });
-      const gout = r.confiance < 0.2 ? 0.2 + 0.7 * g.pref.porter : 0.1 + 0.5 * g.pref.porter + 1.2 * r.agrement;
+      const gout = !r.proche ? 0.2 + 0.7 * g.pref.porter : 0.1 + 0.5 * g.pref.porter + 1.2 * r.agrement;
       if (this.reel() < gout) mode = 'rapporte';
     }
     // Elle a vu la main la lâcher : la chose n'est plus tenue, même si ses yeux ne l'ont pas encore retrouvée.
@@ -733,7 +736,8 @@ export class CerveauVivant implements Cerveau {
       }
       // Le silence est revenu : répond-elle ? La première fois par curiosité, ensuite selon le plaisir qu'elle y a pris.
       const r = this.memoire.rappeler(recette);
-      const envie = r.confiance < 0.2 ? 0.45 + 0.5 * this.genome.temperament.curiosite : 0.35 + 2.5 * r.agrement;
+      // Tant qu'elle n'y a jamais joué, c'est sa curiosité qui décide ; ce qui ressemble à ce jeu ne compte pas.
+      const envie = !r.proche ? 0.45 + 0.5 * this.genome.temperament.curiosite : 0.35 + 2.5 * r.agrement;
       if (this.reel() > envie) { this.echo = null; return null; }
       ec.phase = 'repond';
       if (this.envie) { this.conclure(true); this.envie = null; }
@@ -755,6 +759,33 @@ export class CerveauVivant implements Cerveau {
       this.attention = { vers: { ...chose.pos }, regard: 'joueur', pas: this.compte + 1, duree: 14, raison: 'guette une réponse' };
     }
     return this.rendre('frapper', 'répond', { cible: ec.objet, regard: ec.objet, vers: chose.pos });
+  }
+
+  /**
+   * Elle voit l'autre réussir un geste. La chose manipulée devient intéressante ; et si l'autre vient de faire tomber
+   * un fruit du buisson, elle retient avec quoi. C'est ainsi qu'un savoir passe de l'une à l'autre sans que personne ne l'enseigne.
+   */
+  private regarderFaire(a: { id: string; pos: Vec2; geste?: Geste; cible?: string }): void {
+    const p = this.p!;
+    if (!a.geste || !a.cible || dist(a.pos, p.soi.pos) > 9) return;
+    const chose = this.objets.get(a.cible);
+    if (chose) {
+      const deja = this.interets.get(a.cible);
+      if (deja && this.compte - deja.pas < 300) return;
+      this.interets.set(a.cible, { pas: this.compte, frappe: a.geste === 'frapper', social: true });
+      if (this.compte - (this.attDernier.autre ?? -1000) > 250) this.attirer(chose.pos, a.cible, 6, 'regarde faire l’autre', 'autre');
+      return;
+    }
+    const lieu = this.lieux.get(a.cible);
+    if (a.geste !== 'frapper' || lieu?.genre !== 'buisson') return;
+    // Ce que l'autre tient : l'outil. Un coup de chance à mains nues ne s'apprend pas en regardant.
+    const tenu = p.objets.find((o) => o.porteur === a.id);
+    if (!tenu) return;
+    const props = VISIBLES.map((k) => Math.round(tenu.props[k] * 10) / 10);
+    if (this.memoire.observer({ geste: 'frapper', type: 'lieu', genre: 'buisson', props }, FRUIT_VU, p.t)) {
+      this.notes.push(`comprend en regardant l’autre : secouer le buisson avec ${tenu.genre} → fait tomber : fruit`);
+      this.attirer(lieu.pos, a.cible, 10, 'regarde faire l’autre', 'autre');
+    }
   }
 
   /** L'autre Müne la plus proche parmi celles qu'elle voit. */
@@ -1036,7 +1067,8 @@ export class CerveauVivant implements Cerveau {
     // Ce que la main vient de toucher ou de faire sonner l'attire : c'est par là qu'on lui montre les choses.
     const interet = e.cible ? this.interets.get(e.cible) : undefined;
     if (interet && !p.soi.endormie && this.compte - interet.pas < 1800) {
-      curiosite += (0.05 + 0.09 * this.confiance) * (1 - (this.compte - interet.pas) / 1800) * (interet.frappe && geste === 'frapper' ? 2 : 1);
+      // Ce que l'autre Müne manipule attire aussi, mais elle s'en lasse : sinon elles s'entraîneraient l'une l'autre sans fin.
+      curiosite += (interet.social ? 0.1 * lasse : 0.05 + 0.09 * this.confiance) * (1 - (this.compte - interet.pas) / 1800) * (interet.frappe && geste === 'frapper' ? 2 : 1);
     }
 
     curiosite *= 1 - 0.5 * nuit;
@@ -1070,7 +1102,7 @@ export class CerveauVivant implements Cerveau {
     // On ne s'installe pas les pieds dans l'eau.
     const trempe = !e.dest && p.soi.mouille >= 1 && e.recette.type !== 'main' ? 0.3 : 0;
     if (geste === 'attendre') cout += trempe;
-    else if (geste === 'dormir') cout += trempe + 0.12 * Math.max(0, 1 - b.sommeil / 0.3) * (1 - 0.85 * nuit) + (b.sommeil < 0.6 ? 0.1 * p.lumiere : 0);
+    else if (geste === 'dormir') cout += trempe + 0.12 * Math.max(0, 1 - b.sommeil / 0.3) * (1 - 0.85 * nuit) + 0.35 * p.lumiere * Math.max(0, 1 - b.sommeil / 0.6);
     else if (geste === 'poser') cout += 0.04 + 0.06 * g.pref.porter;
     else cout += e.recette.genre === 'pres' ? 0.008 : geste === 'aller' || geste === 'soulager' || suite > 0.02 ? 0.03 : 0.06;
     e.attendu = r.delta;
@@ -1545,10 +1577,22 @@ export class CerveauVivant implements Cerveau {
       const t = this.reel();
       const c = this.confiance;
       const gaie = 0.1 + 0.25 * this.emotions.joie;
-      const quoi: JeuMain['quoi'] = c < 0.4
-        ? (t < 0.5 ? 'observe' : t < 0.8 ? 'avance' : 'regarde')
-        : (t < 0.28 ? 'tourne' : t < 0.52 ? 'renifle' : t < 0.7 ? 'regarde' : t < 0.7 + gaie ? 'sautille' : 'observe');
-      this.jeu = { quoi, fin: this.compte + 10 + Math.floor(this.reel() * 20), angle: Math.atan2(ici.y - main.y, ici.x - main.x), sens: this.reel() < 0.5 ? 1 : -1 };
+      // Confiante, chacune a sa façon d'être près de la main : la vive tourne et sautille, la câline renifle,
+      // celle qui a besoin de présence lève les yeux, la timide observe. C'est son âme qui pèse le tirage.
+      const g = this.genome;
+      const facons: [JeuMain['quoi'], number][] = [
+        ['tourne', 0.1 + 0.35 * g.temperament.energie],
+        ['renifle', 0.08 + 0.35 * g.pref.main],
+        ['regarde', 0.1 + 0.25 * g.attention],
+        ['sautille', 0.04 + gaie + 0.2 * g.temperament.audace * g.temperament.energie],
+        ['observe', 0.08 + 0.3 * (1 - g.temperament.audace)],
+      ];
+      let reste = t * facons.reduce((n, f) => n + f[1], 0);
+      let choisie: JeuMain['quoi'] = 'observe';
+      for (const [f, w] of facons) { if (reste < w) { choisie = f; break; } reste -= w; }
+      const quoi: JeuMain['quoi'] = c < 0.4 ? (t < 0.5 ? 'observe' : t < 0.8 ? 'avance' : 'regarde') : choisie;
+      // La calme s'attarde, la vive passe vite à autre chose.
+      this.jeu = { quoi, fin: this.compte + Math.round((10 + Math.floor(this.reel() * 20)) * (1.4 - 0.8 * g.temperament.energie)), angle: Math.atan2(ici.y - main.y, ici.x - main.x), sens: this.reel() < 0.5 ? 1 : -1 };
     }
     const j = this.jeu;
     const versMain = { regard: 'joueur', vers: main };

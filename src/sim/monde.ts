@@ -32,6 +32,9 @@ export const MODELES: Record<string, Proprietes> = {
   balle: p(0, 0.1, 0, 0.9, 0.6, 0.1, 0, 0, 0.1),
 };
 
+/** Les gestes qu'une Müne peut voir une autre réussir. */
+const VISIBLES_DES_AUTRES = new Set(['frapper', 'prendre', 'manger', 'boire', 'remplir', 'verser']);
+
 /** Un fruit tombé se garde deux heures. */
 const DUREE_FRUIT = 2 * PAS_PAR_HEURE;
 
@@ -242,7 +245,7 @@ export class Monde {
     }
     const porte = c.porte ? this.objets.get(c.porte) : undefined;
     const acteurs: Perception['acteurs'] = [];
-    for (const m of this.munes) if (m.id !== c.id && voit(m.pos)) acteurs.push({ id: m.id, genre: 'mune', pos: { ...m.pos } });
+    for (const m of this.munes) if (m.id !== c.id && voit(m.pos)) acteurs.push({ id: m.id, genre: 'mune', pos: { ...m.pos }, ...(m.fait && !m.endormie ? m.fait : {}) });
     // La main est grande : à moins de six cases, elle la sent même sans la regarder.
     // Un doigt se pose où il peut ; à trois cases, elle passait à côté sans la remarquer.
     if (this.main && (voit(this.main) || distance(this.main, c.pos) < 6)) acteurs.push({ id: 'joueur', genre: 'main', pos: { ...this.main } });
@@ -285,6 +288,8 @@ export class Monde {
 
   /** Applique le geste décidé selon les lois du monde, et rend ce qui est réellement arrivé. */
   appliquer(c: Corps, d: Decision): Effet {
+    // Ce qu'elle portait n'existe plus (mangé par une autre, retiré du monde) : ses mains sont vides.
+    if (c.porte && !this.objets.has(c.porte)) c.porte = null;
     const avant = { ...c.besoins };
     let reussi = false;
     let evenement: Effet['evenement'] = null;
@@ -338,6 +343,7 @@ export class Monde {
           o.pos = { ...c.pos };
           c.porte = null;
           reussi = true;
+          this.garnir(o);
         }
         break;
       }
@@ -452,6 +458,9 @@ export class Monde {
     }
     const delta = besoinsVides();
     for (const k of BESOINS) delta[k] = b[k] - avant[k];
+    // Ce qu'elle vient de réussir se voit : une autre Müne peut l'apprendre en la regardant.
+    if (reussi && VISIBLES_DES_AUTRES.has(d.geste)) c.fait = { geste: d.geste, ...(d.cible ? { cible: d.cible } : {}) };
+    else delete c.fait;
     return { geste: d.geste, reussi, delta, evenement, son: this.sonDuGeste };
   }
 
@@ -501,7 +510,9 @@ export class Monde {
     }
     // La nuit est fraîche hors du nid.
     const auNid = !!this.lieuA(c.pos, 'nid');
-    b.chaleur = borner(b.chaleur + (c.mouille > 0.3 ? 0.0002 : -0.0002) - (auNid ? 0.0005 : -0.00021 * (1 - this.lumiere())));
+    // Un nid garni réchauffe plus vite : jusqu'à deux fois et demie.
+    const garni = auNid ? this.lieuA(c.pos, 'nid')?.garni ?? 0 : 0;
+    b.chaleur = borner(b.chaleur + (c.mouille > 0.3 ? 0.0002 : -0.0002) - (auNid ? 0.0005 * (1 + 0.25 * garni) : -0.00021 * (1 - this.lumiere())));
     b.securite = borner(b.securite - 0.0003);
   }
 
@@ -576,6 +587,19 @@ export class Monde {
     }
     o.porteur = null;
     o.pos = { x: borner(e.vers.x, 1, LARGEUR - 1), y: borner(e.vers.y, 1, HAUTEUR - 1) };
+    this.garnir(o);
+  }
+
+  /**
+   * Une chose souple et large posée dans le nid s'y tasse : elle le garnit, jusqu'à six.
+   * C'est la première chose que le joueur, ou une Müne, peut construire.
+   */
+  private garnir(o: Objet): void {
+    if (o.props.souple < 0.8 || o.props.large < 0.7) return;
+    const nid = this.lieuA(o.pos, 'nid');
+    if (!nid || (nid.garni ?? 0) >= 6) return;
+    nid.garni = (nid.garni ?? 0) + 1;
+    this.objets.delete(o.id);
   }
 
   /** Fin d'un pas : les sons deviennent audibles, le buisson redonne un fruit toutes les dix minutes. */
@@ -601,6 +625,15 @@ export class Monde {
       // Le buisson refait un fruit toutes les dix minutes, jusqu'à quatre.
       const buisson = this.lieux.find((l) => l.genre === 'buisson');
       if (buisson && (buisson.fruits ?? 0) < 4) buisson.fruits = (buisson.fruits ?? 0) + 1;
+    }
+    if (this.pas % (2 * PAS_PAR_HEURE) === 0) {
+      // Le buisson perd une feuille toutes les deux heures, tant qu'il y en a moins de six à terre.
+      const buisson = this.lieux.find((l) => l.genre === 'buisson');
+      let feuilles = 0;
+      for (const o of this.objets.values()) if (o.genre === 'feuille') feuilles++;
+      if (buisson && feuilles < 6) this.ajouterObjet('feuille', this.pres(buisson.pos, buisson.rayon + 2));
+      // La garniture du nid se tasse : une feuille de moins par jour.
+      if (this.pas % (24 * PAS_PAR_HEURE) === 0) for (const l of this.lieux) if (l.genre === 'nid' && (l.garni ?? 0) > 0) l.garni = l.garni! - 1;
     }
     if (this.pas % 600 === 0) {
       // Un fruit resté deux heures à terre pourrit et disparaît : la clairière ne se couvre pas de fruits.

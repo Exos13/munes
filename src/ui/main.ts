@@ -5,7 +5,7 @@ import { lectureAstrale, nomDe, tirerGenome } from '../genome/genome';
 import { PAS_MS } from '../sim/monde';
 import { Simulation, type Sauvegarde } from '../sim/simulation';
 import { BESOINS, EMOTIONS, distance, type Besoin, type Corps, type Emotion, type Vec2 } from '../sim/types';
-import { dessinerMain, dessinerMune, dessinerObjet, dessinerOnde, nouvelleVue, TAILLE, type Lueur, type Scene, type Vue } from './acteurs';
+import { dessinerMain, dessinerMune, dessinerObjet, dessinerOnde, nouvelleVue, TAILLE, type Lueur, type RVB, type Scene, type Vue } from './acteurs';
 import {
   APLAT, batirDecor, dessinerBuisson, dessinerElement, dessinerNid, dessinerSol, dessinerSource, dessinerTaches,
   h2, petitsDansLeSol, versMonde, voileDuJour, type Camera, type Decor,
@@ -50,7 +50,20 @@ window.visualViewport?.addEventListener('resize', mesurer);
 // ───────────────────────── Partie ─────────────────────────
 
 const alea = (): number => (crypto.getRandomValues(new Uint32Array(1))[0]! >>> 0) || 1;
-const heureLocale = (): number => { const d = new Date(); return d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600; };
+const heureReelle = (): number => { const d = new Date(); return d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600; };
+/**
+ * L'heure du jeu suit celle du joueur. Pour essayer le prototype le soir, quand elles dorment, on peut la décaler :
+ * le décalage est gardé par le navigateur, la simulation ne voit qu'une heure.
+ */
+const CLE_DECALAGE = 'munes-j1-decalage';
+let decalage = 0;
+try { decalage = Number(localStorage.getItem(CLE_DECALAGE) ?? '0') || 0; } catch { /* pas de stockage */ }
+const heureLocale = (): number => (((heureReelle() + decalage) % 24) + 24) % 24;
+const faitNuit = (): boolean => { const h = heureReelle(); return h >= 20.5 || h < 8; };
+const reglerLeJour = (enPlein: boolean): void => {
+  decalage = enPlein ? 15 - heureReelle() : 0;
+  try { localStorage.setItem(CLE_DECALAGE, String(decalage)); } catch { /* pas de stockage */ }
+};
 
 let genreCerveau = 'vivant';
 const nouvelle = (graine: number, ame: number): Simulation => {
@@ -82,6 +95,15 @@ const laMune = (): Corps | undefined => sim.monde.munes[choisie] ?? sim.monde.mu
 const nomDeMune = (id: string): string => {
   const ame = sim.ames.get(id);
   return ame === undefined || !sim.cerveau(id)?.genre.startsWith('vivant') ? 'Müne' : nomDe(ame);
+};
+/** Six robes et six couleurs de pompons : chaque âme a les siennes. Le cerveau témoin reste crème et orange. */
+const ROBES: RVB[] = [[246, 233, 200], [250, 212, 188], [212, 236, 204], [228, 214, 246], [204, 228, 246], [250, 238, 168]];
+const POMPONS: RVB[] = [[242, 138, 58], [48, 168, 188], [216, 82, 150], [238, 196, 52], [112, 116, 232], [226, 66, 56]];
+const habitDe = (id: string): [RVB, RVB] | null => {
+  const ame = sim.ames.get(id);
+  if (ame === undefined || !sim.cerveau(id)?.genre.startsWith('vivant') || aveugle) return null;
+  const a = Math.imul(ame ^ 0x9e37, 0x85ebca6b) >>> 0;
+  return [ROBES[(a >>> 5) % 6]!, POMPONS[(a >>> 8) % 6]!];
 };
 const choisir = (i: number): void => {
   if (!sim.monde.munes[i]) return;
@@ -149,6 +171,8 @@ const PREMIERES: { id: string; titre: string; comment: string }[] = [
   { id: 'encourage', titre: 'Tu l’encourages', comment: 'Caresse-la pendant qu’elle fait quelque chose : elle le refera plus volontiers.' },
   { id: 'main', titre: 'Elle mange dans ta main', comment: 'Prends un fruit, tiens-le près d’elle sans le lâcher.' },
   { id: 'rendu', titre: 'Tu lui rends ce que tu lui as pris', comment: 'Prends la chose qu’elle allait chercher, laisse-la réclamer, puis repose-la devant elle.' },
+  { id: 'nid', titre: 'Tu garnis leur nid', comment: 'Pose trois feuilles dans le nid, une à une : elles y auront plus chaud, et cela se voit.' },
+  { id: 'regarde', titre: 'Elle apprend en regardant l’autre', comment: 'Fais naître une Müne de plus (menu). Elle ne sait rien : laisse-la voir une aînée secouer le buisson avec un outil.' },
   { id: 'outil', titre: 'Elle fait tomber un fruit avec un outil', comment: 'Laisse-la avoir faim près du buisson, une branche à portée. Ne l’aide pas.' },
 ];
 const CLE_PREMIERES = 'munes-j1-premieres';
@@ -240,6 +264,7 @@ const unPas = (maintenant: number): void => {
         if (texte.startsWith('se sent encouragée')) gagner('encourage');
         else if (texte.startsWith('tu lui rends')) gagner('rendu');
         else if (texte.startsWith('comprend : secoue le buisson (avec')) gagner('outil');
+        else if (texte.startsWith('comprend en regardant')) gagner('regarde');
         if (silencieux || aveugle || !digne(texte)) continue;
         if (v) v.bulle = { signe: signeDe(texte), jusqua: maintenant + 2400 };
         // Pas de rafale : une ligne toutes les trois secondes au plus, sauf pour ce qui touche à la main.
@@ -247,6 +272,7 @@ const unPas = (maintenant: number): void => {
       }
     }
   }
+  if (m.pas % 20 === 0 && (m.lieux.find((l) => l.genre === 'nid')?.garni ?? 0) >= 3) gagner('nid');
   if (silencieux) return;
   for (const s of m.sons) {
     const auteur = m.munes.find((c) => distance(c.pos, s.pos) < 0.01);
@@ -332,7 +358,7 @@ const dessiner = (maintenant: number, alpha: number): void => {
   }
   for (const c of m.munes) {
     let v = vues.get(c.id);
-    if (!v) { v = nouvelleVue(c, maintenant); vues.set(c.id, v); }
+    if (!v) { v = nouvelleVue(c, maintenant); const habit = habitDe(c.id); if (habit) { v.robe = habit[0]; v.pompon = habit[1]; } vues.set(c.id, v); }
     const d = sim.dernieresDecisions.get(c.id);
     const p = affiche.get(c.id)!;
     let regard: Vec2 | null = null;
@@ -442,7 +468,7 @@ const fiche = (): void => {
   const plusieurs = sim.monde.munes.length > 1;
   const nom = aveugle ? 'Müne' : nomDeMune(m.id);
   if ($('nomTexte').textContent !== nom) $('nomTexte').textContent = nom;
-  const puces = plusieurs ? sim.monde.munes.map((c, i) => `<button data-i="${i}" class="${i === choisie ? 'la' : ''}">${nomDeMune(c.id)}</button>`).join('') : '';
+  const puces = plusieurs ? sim.monde.munes.map((c, i) => `<button data-i="${i}" class="${i === choisie ? 'la' : ''}"><i style="background:rgb(${(habitDe(c.id)?.[1] ?? [242, 138, 58]).join(',')})"></i>${nomDeMune(c.id)}</button>`).join('') : '';
   if ($('qui').innerHTML !== puces) $('qui').innerHTML = puces;
   $('astre').textContent = aveugle ? 'cerveau caché' : lecture ? `née sous ${lecture.constellation}` : 'cerveau témoin';
   const conf = d?.confiance;
@@ -487,7 +513,7 @@ const ouvrir = (oui: boolean): void => {
   panneauOuvert = oui;
   $('panneau').classList.toggle('ouvert', oui);
   $('voile').classList.toggle('ouvert', oui);
-  if (oui) fiche();
+  if (oui) { fiche(); $('jour').textContent = decalage === 0 ? 'Faire comme s’il était 15 h' : 'Revenir à l’heure réelle'; }
 };
 $('menu').addEventListener('click', () => ouvrir(true));
 $('buts').addEventListener('click', () => ouvrir(true));
@@ -582,9 +608,29 @@ const ouvrirLeCoeur = (): void => {
   installer(new Simulation(depart.graine, fabriquer, depart));
   carnet = structuredClone(coeur.carnet) as Note[];
   sim.jouer({ pas: sim.monde.pas, genre: 'horloge', heure: heureLocale() });
-  afficherNote(`${sim.monde.munes.map((c) => nomDeMune(c.id)).join(' et ')} vivent ici depuis trois jours et te connaissent. Prends la balle violette et lance-la d’un geste du doigt. L’étoile, en haut, liste neuf choses à vivre avec elles.`);
+  // Le soir, elles dormiraient : le cœur du jeu s'ouvre alors en plein après-midi.
+  if (faitNuit() && decalage === 0) { reglerLeJour(true); sim.jouer({ pas: sim.monde.pas, genre: 'horloge', heure: heureLocale() }); afficherNote('Il fait nuit chez toi : ici, il est 15 h, pour que tu puisses jouer. Le menu permet de revenir à l’heure réelle.'); }
+  afficherNote(`${sim.monde.munes.map((c) => nomDeMune(c.id)).join(' et ')} vivent ici depuis trois jours et te connaissent. Prends la balle violette et lance-la d’un geste du doigt. L’étoile, en haut, liste ${PREMIERES.length} choses à vivre avec elles.`);
 };
 $('coeur').addEventListener('click', () => { ouvrirLeCoeur(); ouvrir(false); });
+// Une Müne de plus : elle naît près du nid, ne connaît ni la main ni la clairière, et grandit au milieu des aînées.
+$('naitre').addEventListener('click', () => {
+  if (sim.monde.munes.length >= 4) { message('La clairière est pleine : quatre Münes au plus.'); return; }
+  const nid = sim.monde.lieux.find((l) => l.genre === 'nid');
+  const id = `mune-${sim.monde.munes.length + 1}`;
+  sim.ajouterMune(id, 'jeune', { x: (nid?.pos.x ?? 20) - 2.5, y: (nid?.pos.y ?? 14) + 1 }, 'vivant', undefined, alea());
+  choisir(sim.monde.munes.length - 1);
+  ouvrir(false);
+  afficherNote(`${nomDeMune(id)} vient de naître. Elle ne te connaît pas et ne sait rien : regarde ce qu’elle prend des autres.`);
+});
+const libelleJour = (): void => { $('jour').textContent = decalage === 0 ? 'Faire comme s’il était 15 h' : 'Revenir à l’heure réelle'; };
+libelleJour();
+$('jour').addEventListener('click', () => {
+  reglerLeJour(decalage === 0);
+  sim.jouer({ pas: sim.monde.pas, genre: 'horloge', heure: heureLocale() });
+  libelleJour();
+  message(decalage === 0 ? 'L’heure du jeu suit de nouveau la tienne.' : 'Il est 15 h dans la clairière. Celles qui dormaient se réveilleront à ton arrivée ou sous une caresse.');
+});
 $('nouvelle').addEventListener('click', () => {
   aveugle = false;
   document.body.classList.remove('aveugle');

@@ -1,5 +1,74 @@
 # Journal d'avancement
 
+## 6 décembre 2026, nuit — le vécu prime, apprendre en regardant, robes, nid à garnir
+
+Flo est allé dormir en demandant de régler le défaut du cerveau et d'avancer seul, « en gardant
+cette intelligence naturelle ». Il n'a pas pu essayer la balle : le soir, elles dorment.
+Choix dans `docs/DECISIONS.md` (même date). Travail fait sans lui : rien de ce qui suit n'a été vu
+par un humain.
+
+### Fait
+
+- Mémoire : le vécu prime sur la ressemblance (`Memoire.rappeler`) ; savoir observé (`Memoire.observer`).
+- Cerveau : `regarderFaire` (ce que l'autre manipule l'intéresse ; elle retient l'outil qu'elle voit
+  réussir) ; façon d'être près de la main pesée par l'âme ; premier écho et premier rapport décidés
+  par la curiosité et le goût de porter ; sieste de jour plus coûteuse sans sommeil.
+- Monde : `fait` (geste réussi, visible des autres) ; nid à garnir ; feuilles qui reviennent ;
+  objet porté disparu sans casse.
+- Page : robe et pompons par âme, pastille de couleur près du nom ; heure de jeu décalable (15 h le
+  soir) ; « Faire naître une Müne de plus » ; nid garni dessiné ; onze premières fois.
+- Essais : `memoire.test.ts`, `ensemble.test.ts` ; 60 essais.
+
+### Mesures
+
+- **Mémoire.** Quatre fruits mangés, puis dix échecs sur une chose qui ressemble à un fruit : la
+  réussite attendue de « manger un fruit » reste entre 0,97 et 0,99 (trois âmes). Cas réel, ancienne
+  balle remise, graine 7 : réussite 0,98 au lieu de 0,34 ; faim au pire 0,54 au lieu de 1,00.
+- **Regarder.** Elle voit l'autre faire tomber un fruit avec une branche : réussite attendue du
+  buisson avec une branche 0,15 → 0,70, sans l'avoir essayée. Dans la clairière, une nouvelle-née
+  parmi les deux aînées, six heures, trois âmes : les trois comprennent en regardant (au bout de
+  0,1 h, 0,5 h et 5,6 h) ; deux l'avaient déjà trouvé seules avant. Faim au pire 0,22 à 0,24.
+- **Près de la main**, dix minutes : Yurasha tourne 15 %, sautille 12 %, te regarde 11 %, frappe
+  11 % ; Nélle reste près de la main 18 %, te regarde 14 %, tourne 13 %, sautille 12 %. Temps passé
+  à faire autre chose que l'autre : 35 % (18 à 26 % avant).
+- **Balle**, dix lancers : suivis 9, 13 coups, 4 renvois vers la main, 2 échanges, rapportée 5 fois.
+- **Écho**, douze essais : 8 réponses, 7 justes. **Encouragement** : refait davantage dans 4
+  parties sur 6.
+- **Nid** : trente secondes au nid, froid de 0,80 à 0,59 nu, à 0,44 garni de quatre feuilles.
+
+### Trouvé et corrigé en chemin
+
+- Le monde levait une erreur quand une Müne portait un objet retiré du monde. Trois essais tombaient.
+- Mouillée, Yurasha allait dormir au nid en plein après-midi pour se réchauffer : 37 % d'une visite.
+- Le premier écho dépendait de gestes voisins dans la mémoire : une réponse sur six sur un départ,
+  cinq sur six sur un autre. Il dépend maintenant de sa seule curiosité.
+- Deux scènes d'essai dépendaient encore du hasard de l'histoire (branches à quinze cases, objet
+  jamais vu). Elles sont posées explicitement.
+
+### Regard critique
+
+1. **Le remède de la mémoire est un réglage, pas une compréhension.** Elle ne sait toujours pas
+   pourquoi une balle ne se mange pas ; elle fait seulement davantage confiance à ce qu'elle a vécu.
+   Une chose nouvelle qu'elle n'a jamais éprouvée hérite encore de ses voisines, en bien comme en mal.
+2. **Apprendre en regardant ne vaut que pour le buisson.** C'est le seul cas où le monde lui montre
+   à la fois le geste, l'outil et ce qui tombe. Pour le reste elle ne tire de l'autre qu'un intérêt
+   pour la chose. Et dans la mesure à trois, deux nouvelles-nées sur trois avaient trouvé seules
+   avant de voir : la preuve qu'un savoir passe vraiment de l'une à l'autre tient à une âme.
+3. **Les robes ne sont pas du caractère.** On les distingue à la couleur, pas encore à la conduite :
+   35 % d'écart près de la main, c'est mieux, mais les quatre mêmes conduites dominent chez les deux.
+4. **Garnir le nid n'a pas de retour visible chez elles.** Elles y ont plus chaud, donc y restent
+   moins longtemps pour se réchauffer. Aucune ne garnit exprès, et rien ne montre qu'elle apprécie.
+5. **Le bâton et les vraies constructions ne sont pas faits.** Demandés deux fois par Flo.
+6. **Trois Münes sur un téléphone : pas mesuré.** Ni la fluidité, ni la lisibilité.
+7. **Le départ a été refait huit fois cette nuit**, et les mesures bougent à chaque fois. Les seuils
+   des essais tiennent, mais ce que Flo verra dépend de l'histoire tirée.
+8. **Aucune porte passée. Rien de ce lot n'a été vu par un humain.**
+
+### Prochaine tâche
+
+Avis de Flo, en journée ou avec l'heure décalée. Puis le bâton à deux et une construction qui change
+ce qu'elles font, pas seulement leur confort.
+
 ## 5 décembre 2026, 23 h — la balle, et des buts pour le joueur
 
 Retour de Flo à 21 h 16 sur le lot précédent : il ne reconnaît pas les deux Münes sans leur nom ;

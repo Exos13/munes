@@ -92,16 +92,24 @@ export class Memoire {
     let proche: Trace | null = null;
     let produit: number[] | null = null;
     let voisin = 0;
+    // Ce qu'elle a vécu avec cette chose-là prime sur ce qui lui ressemble : plus elle l'a éprouvée, moins les
+    // voisines pèsent. Sans cela, dix échecs à manger une balle faisaient douter qu'un fruit se mange.
+    const voisines: [Trace, number][] = [];
     for (const tr of this.traces) {
       const s = this.proximite(r, tr.recette);
       if (s < 0.45) continue;
+      voisines.push([tr, s]);
+      if (s > 0.9) proche = tr;
+    }
+    const vecu = proche ? (proche.instinct ? 3 : Math.min(proche.n, 6)) : 0;
+    const retenue = 1 / (1 + 1.5 * vecu);
+    for (const [tr, s] of voisines) {
       // Une trace vécue pèse bien plus qu'un savoir de naissance.
-      const w = (s - 0.45) ** 2 * Math.min(tr.n, 6) * (tr.instinct ? 0.35 : 1);
+      const w = (s - 0.45) ** 2 * Math.min(tr.n, 6) * (tr.instinct ? 0.35 : 1) * (tr === proche ? 1 : retenue);
       poids += w;
       for (let k = 0; k < 9; k++) delta[k]! += w * tr.delta[k]!;
       agrement += w * (tr.agrement + (tr.encourage ?? 0));
       echecs += w * tr.echecs;
-      if (s > 0.9) proche = tr;
       if (tr.produit && s > 0.55 && s > voisin) { voisin = s; produit = tr.produit; }
     }
     if (poids > 0) {
@@ -161,6 +169,26 @@ export class Memoire {
       return true;
     }
     return false;
+  }
+
+  /**
+   * Elle a vu une autre réussir ce geste et ce qu'il a fait apparaître. Ce n'est pas du vécu : cela pèse comme
+   * un savoir de naissance, et le premier essai de sa main le remplacera. Ce qu'elle a déjà éprouvé elle-même
+   * n'est pas touché. Vrai si elle en retient quelque chose de neuf.
+   */
+  observer(r: Recette, produit: number[] | null, t: number): boolean {
+    for (const tr of this.traces) {
+      if (this.proximite(r, tr.recette) <= 0.9) continue;
+      if (!tr.instinct) return false;
+      const neuf = tr.echecs > 0.4 || (!!produit && !tr.produit);
+      tr.echecs = Math.min(tr.echecs, 0.3);
+      if (produit) { tr.produit = produit; delete tr.manques; }
+      this.rappels.clear();
+      return neuf;
+    }
+    this.traces.push({ recette: r, delta: new Array<number>(9).fill(0), agrement: 0, n: 1, echecs: 0.3, lassitude: 0, dernier: t, instinct: true, ...(produit ? { produit } : {}) });
+    this.rappels.clear();
+    return true;
   }
 
   /** Inscrit une expérience vécue. Elle fusionne avec une trace presque identique s'il y en a une. */

@@ -35,7 +35,7 @@ describe('La balle', () => {
   it('dix lancers près d’elles : elles courent après une fois sur deux au moins, tapent dedans, et l’une d’elles la rapporte', () => {
     const s = ouvrir();
     const balle = [...s.monde.objets.values()].find((o) => o.genre === 'balle')!;
-    let suivis = 0, rapports = 0, echanges = 0, coups = 0, renvois = 0;
+    let suivis = 0, rapports = 0, echanges = 0, coups = 0, renvois = 0, donnees = 0;
     const rapporteuses = new Set<string>();
     let dernier: { qui: string; pas: number } | null = null;
     for (let lancer = 0; lancer < 10; lancer++) {
@@ -43,6 +43,15 @@ describe('La balle', () => {
       const [a, b] = s.monde.munes;
       const main = { x: (a!.pos.x + b!.pos.x) / 2 + 1.5, y: (a!.pos.y + b!.pos.y) / 2 };
       const angle = (lancer * 2.4) % 6.28;
+      // Si l'une d'elles la tient, il approche la main : elle vient la lui poser devant.
+      if (balle.porteur !== null) {
+        const tient = s.monde.munes.find((c) => c.id === balle.porteur)!;
+        for (let i = 0; i < 80 && balle.porteur !== null; i++) {
+          if (i % 10 === 0) s.jouer({ pas: s.monde.pas, genre: 'main', vers: { x: tient.pos.x + 0.9, y: tient.pos.y } });
+          s.pas();
+          if (s.dernieresDecisions.get(tient.id)!.raison === 'te donne la balle') donnees++;
+        }
+      }
       if (balle.porteur === null) {
         s.jouer({ pas: s.monde.pas, genre: 'main', vers: { ...balle.pos } });
         s.jouer({ pas: s.monde.pas + 1, genre: 'saisir', objet: balle.id });
@@ -66,7 +75,7 @@ describe('La balle', () => {
       }
       if (suivi) suivis++;
     }
-    console.log(`BALLE dix lancers · suivis ${suivis} · coups dans la balle ${coups} · renvois vers la main ${renvois} · échanges entre elles ${echanges} · rapportée ${rapports} fois par ${[...rapporteuses].join(', ') || 'aucune'}`);
+    console.log(`BALLE dix lancers · suivis ${suivis} · coups dans la balle ${coups} · renvois vers la main ${renvois} · échanges entre elles ${echanges} · donnée à la main qui s’approche ${donnees} fois · rapportée ${rapports} fois par ${[...rapporteuses].join(', ') || 'aucune'}`);
     expect(suivis).toBeGreaterThanOrEqual(5);
     expect(rapports).toBeGreaterThanOrEqual(1);
     // La balle revient vers quelqu'un au moins une fois : vers la main, ou de l'une à l'autre.

@@ -23,6 +23,7 @@
     #qui { display: flex; gap: 6px; margin: 6px 0 2px; pointer-events: auto; }
     #qui:empty { display: none; }
     #qui button { font: inherit; font-size: 12.5px; font-weight: 700; color: inherit; padding: 5px 12px; border-radius: 99px; border: 1px solid rgba(246, 239, 220, .28); background: rgba(246, 239, 220, .08); cursor: pointer; }
+    #qui button i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
     #qui button.la { background: rgba(246, 239, 220, .92); color: #1d2a22; border-color: transparent; }
     #fait { margin-top: 1px; font-size: 13px; opacity: .78; }
     #fait:empty { display: none; }
@@ -110,7 +111,7 @@
     <div id="qui"></div>
     <div id="fait">…</div>
     <div id="humeurs"></div>
-    <button id="buts" aria-label="À vivre avec elles">★ 0 sur 9</button>
+    <button id="buts" aria-label="À vivre avec elles">★ 0 sur 10</button>
   </div></div>
 
   <div id="outils" class="couche">
@@ -148,6 +149,8 @@
       <button class="bouton" id="exporter">Exporter</button>
       <label class="bouton">Importer<input id="importer" type="file" accept="application/json"></label>
       <button class="bouton fort" id="coeur" style="grid-column: 1 / -1">Cœur du jeu : deux Münes qui ont vécu</button>
+      <button class="bouton" id="jour" style="grid-column: 1 / -1">Faire comme s’il était 15 h</button>
+      <button class="bouton" id="naitre" style="grid-column: 1 / -1">Faire naître une Müne de plus</button>
       <button class="bouton" id="nouvelle">Nouvelle Müne</button>
       <button class="bouton" id="temoin">Cerveau témoin</button>
       <button class="bouton" id="aveugle" style="grid-column: 1 / -1">Essai à l’aveugle : quel cerveau ?</button>

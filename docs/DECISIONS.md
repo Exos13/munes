@@ -425,3 +425,37 @@ bâton, de vrais moments de complicité.
   lui faisait secouer à mains nues au lieu d'aller chercher la branche, et cassait l'essai de l'outil.
 - **Reportés** : le bâton à deux, garnir le nid, construire. Flo les a demandés ; ils viennent ensuite.
 
+## 6 décembre 2026, nuit — le vécu prime, apprendre en regardant, se reconnaître, construire
+
+Consigne de Flo (5 décembre, 23 h 31) : régler le défaut du cerveau ; il ne peut pas essayer le soir
+parce qu'elles dorment ; avancer seul sur la suite, en gardant « cette intelligence naturelle ».
+
+- **Le vécu prime sur la ressemblance.** Dans le rappel de la mémoire, quand elle a une trace de la
+  chose même, les traces voisines sont retenues d'autant plus qu'elle l'a éprouvée (poids divisé par
+  1 + 1,5 × le nombre d'expériences, six au plus ; un savoir de naissance compte pour trois). La
+  ressemblance garde tout son rôle pour ce qu'elle n'a jamais essayé.
+- **Avant d'y avoir joué, c'est sa curiosité qui décide** de répondre à l'écho, et son goût de porter
+  qui décide de rapporter. La ressemblance avec d'autres gestes n'entre plus dans ce premier choix.
+- **Apprendre en regardant l'autre.** Le monde montre à chaque Müne le geste que l'autre vient de
+  réussir et sur quoi (`fait`, côté corps ; `geste` et `cible`, côté perception). Deux effets :
+  la chose que l'autre manipule devient intéressante, avec lassitude ; et si l'autre fait tomber un
+  fruit du buisson en tenant quelque chose, elle retient l'outil (`Memoire.observer`). Ce savoir pèse
+  comme un savoir de naissance : son premier essai le remplace, et ce qu'elle a déjà vécu n'est pas
+  touché. Un coup de chance à mains nues ne s'apprend pas en regardant.
+- **Une Müne de plus peut naître** (menu), quatre au plus. Elle ne connaît ni la main ni la clairière.
+  C'est elle qui montre ce qui passe des aînées à la nouvelle.
+- **Chaque âme a sa robe et sa façon d'être près de la main.** Six robes et six couleurs de pompons,
+  tirées de l'âme. Près de la main, le tirage des petites conduites est pesé par l'âme : la vive tourne
+  et sautille, la câline renifle, celle qui a besoin de présence lève les yeux, la timide observe ; la
+  calme s'attarde. C'est toujours un tirage, mais il n'est plus le même pour toutes.
+- **Garnir le nid.** Une chose souple et large posée dans le nid, par la main ou par une Müne, s'y
+  tasse : jusqu'à six. Un nid garni réchauffe jusqu'à deux fois et demie plus vite. La garniture
+  perd une feuille par jour ; le buisson en redonne une toutes les deux heures s'il y en a moins de
+  six à terre. Première chose à construire ; c'est le « garnir » du cahier des charges.
+- **L'heure du jeu peut être décalée.** Le soir, le cœur du jeu s'ouvre à 15 h, et un bouton du menu
+  bascule entre 15 h et l'heure réelle. Le décalage vit dans la page ; la simulation ne voit qu'une heure.
+- **La sieste de jour coûte plus cher quand elle n'a pas sommeil** : mouillée et refroidie, elle
+  allait dormir au nid en plein après-midi au lieu de s'y tenir au chaud.
+- **Le monde ne casse plus si ce qu'elle porte disparaît** : ses mains sont vides.
+- **Pas fait** : le bâton à deux, les constructions au-delà du nid.
+

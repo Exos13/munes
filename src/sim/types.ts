@@ -25,7 +25,8 @@ export type Objet = {
 
 export type GenreLieu = 'source' | 'bassin' | 'eauProfonde' | 'nid' | 'buisson';
 /** « fruits » : ce que porte encore le buisson, visibles mais hors d'atteinte tant qu'on ne le secoue pas. */
-export type Lieu = { id: string; genre: GenreLieu; pos: Vec2; rayon: number; fruits?: number };
+/** « garni » : feuilles posées dans le nid, de 0 à 6. Un nid garni tient plus chaud. */
+export type Lieu = { id: string; genre: GenreLieu; pos: Vec2; rayon: number; fruits?: number; garni?: number };
 
 export const BESOINS = [
   'faim', 'soif', 'sommeil', 'vessie', 'intestin', 'proprete', 'chaleur', 'securite', 'contact',
@@ -59,6 +60,8 @@ export type Corps = {
   accoutumance: number;
   /** Pas de caresse restants : la main vient de la toucher. */
   caresse: number;
+  /** Le geste qu'elle vient de réussir, à ce pas : c'est ce que les autres peuvent la voir faire. */
+  fait?: { geste: Geste; cible?: string };
 };
 
 export type Geste =
@@ -137,7 +140,8 @@ export type Perception = {
   };
   objets: ObjetVu[];
   lieux: Lieu[];
-  acteurs: { id: string; genre: 'mune' | 'main'; pos: Vec2 }[];
+  /** Pour une autre Müne : le geste qu'on vient de la voir réussir, et sur quoi. */
+  acteurs: { id: string; genre: 'mune' | 'main'; pos: Vec2; geste?: Geste; cible?: string }[];
   /** Ce que la main vient de faire sous ses yeux, à ce pas : elle a frappé une chose, ou l'a lancée. Absent si elle ne perçoit pas la main. */
   gesteMain?: { geste: 'frapper' | 'lancer'; objet: string };
   sons: Son[];

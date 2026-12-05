@@ -7,7 +7,7 @@ import { APLAT, h2, ombre, poly, rvb } from './decor';
  * manies au repos, pas, gestes, expressions. Il lit l'état de la simulation et ne le change jamais.
  */
 type Ctx = CanvasRenderingContext2D;
-type RVB = [number, number, number];
+export type RVB = [number, number, number];
 const borne = (v: number, a = 0, b = 1): number => Math.min(b, Math.max(a, v));
 const mel = (a: number, b: number, t: number): number => a + (b - a) * t;
 const melC = (a: RVB, b: RVB, t: number): RVB => [mel(a[0], b[0], t), mel(a[1], b[1], t), mel(a[2], b[2], t)];
@@ -20,6 +20,9 @@ type Ressort = { x: number; y: number; vx: number; vy: number };
 
 /** État d'affichage d'une Müne, d'une image à l'autre. */
 export type Vue = {
+  /** Sa robe et la couleur de ses pompons, tirées de son âme : on la reconnaît de loin. */
+  robe?: RVB;
+  pompon?: RVB;
   x: number; y: number;
   face: number; fond: number;
   cycle: number; allure: number;
@@ -241,18 +244,18 @@ export const dessinerMune = (c: Ctx, corps: Corps, d: Decision | undefined, v: V
       const px = cote * 0.17 + ph * 0.1 * marche * v.face;
       const py = -Math.max(0, ph) * 0.09 * marche;
       // Jambe courte, puis pied.
-      c.strokeStyle = ton(CREME, 0.86);
+      c.strokeStyle = ton(v.robe ?? CREME, 0.86);
       c.lineWidth = 0.12;
       c.lineCap = 'round';
       c.beginPath();
       c.moveTo(cote * 0.15, -0.26);
       c.lineTo(px, py - 0.06);
       c.stroke();
-      c.fillStyle = ton(CREME, 0.84);
+      c.fillStyle = ton(v.robe ?? CREME, 0.84);
       c.beginPath();
       c.ellipse(px, py - 0.035, 0.125, 0.07, 0, 0, 6.3);
       c.fill();
-      c.fillStyle = ton(CREME, 0.95);
+      c.fillStyle = ton(v.robe ?? CREME, 0.95);
       c.beginPath();
       c.ellipse(px - 0.02, py - 0.055, 0.085, 0.04, 0, 0, 6.3);
       c.fill();
@@ -263,7 +266,7 @@ export const dessinerMune = (c: Ctx, corps: Corps, d: Decision | undefined, v: V
   c.scale(sx, sy);
 
   // Teinte du corps selon l'état.
-  let teinte: RVB = CREME;
+  let teinte: RVB = v.robe ?? CREME;
   if (colere > 0.05) teinte = melC(teinte, [240, 150, 120], colere * 0.4);
   if (froid > 0.05) teinte = melC(teinte, [196, 214, 236], froid * 0.45);
   if (corps.mouille > 0.3) teinte = melC(teinte, [206, 196, 170], 0.35);
@@ -543,11 +546,11 @@ export const dessinerMune = (c: Ctx, corps: Corps, d: Decision | undefined, v: V
     c.quadraticCurveTo(base[0] + rxA * 0.25 - r.x * 0.4, base[1] + ryA * 0.75, tx, ty);
     c.stroke();
     const rb = 0.1;
-    c.fillStyle = rvb(ORANGE, 0.86);
+    c.fillStyle = rvb(v.pompon ?? ORANGE, 0.86);
     c.beginPath();
     c.arc(tx, ty, rb, 0, 6.3);
     c.fill();
-    poly(c, [tx - rb * 0.95, ty - rb * 0.3, tx - rb * 0.3, ty - rb * 0.95, tx + rb * 0.5, ty - rb * 0.8, tx + rb * 0.1, ty, tx - rb * 0.6, ty + rb * 0.3], rvb(ORANGE, 1.05));
+    poly(c, [tx - rb * 0.95, ty - rb * 0.3, tx - rb * 0.3, ty - rb * 0.95, tx + rb * 0.5, ty - rb * 0.8, tx + rb * 0.1, ty, tx - rb * 0.6, ty + rb * 0.3], rvb(v.pompon ?? ORANGE, 1.05));
     poly(c, [tx - rb * 0.6, ty - rb * 0.55, tx - rb * 0.15, ty - rb * 0.8, tx - rb * 0.05, ty - rb * 0.35], rvb([255, 214, 160]));
     // La nuit, les boules luisent : on note où, la lueur se dessine après le voile de nuit.
     const m = c.getTransform();
