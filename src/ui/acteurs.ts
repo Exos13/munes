@@ -708,6 +708,24 @@ export const dessinerObjet = (c: Ctx, o: Objet, x: number, yMonde: number, t: nu
       poly(c, [x + r * 0.85, y - r * 0.7, x + r, y, x + r * 0.5, y + r * 0.2, x + r * 0.45, y - r * 0.25], '#687270');
       break;
     }
+    case 'caillou': {
+      // Un petit galet à trois facettes.
+      poly(c, [x - 0.1, y, x + 0.1, y, x + 0.12, y - 0.07, x - 0.11, y - 0.06], '#8d9296');
+      poly(c, [x - 0.11, y - 0.06, x + 0.12, y - 0.07, x + 0.06, y - 0.14, x - 0.05, y - 0.13], '#b9bec2');
+      poly(c, [x - 0.05, y - 0.13, x + 0.06, y - 0.14, x + 0.01, y - 0.1], '#dfe3e6');
+      break;
+    }
+    case 'fleur': {
+      // Une fleur cueillie, couchée : tige courte, cinq pétales roses, cœur jaune.
+      poly(c, [x - 0.16, y - 0.01, x - 0.15, y - 0.04, x + 0.04, y - 0.1, x + 0.05, y - 0.07], '#5f9e48');
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * 6.283;
+        const px = x + 0.08 + Math.cos(a) * 0.07, py = y - 0.12 + Math.sin(a) * 0.055;
+        poly(c, [x + 0.08, y - 0.12, px - Math.sin(a) * 0.04, py + Math.cos(a) * 0.03, px + Math.cos(a) * 0.04, py + Math.sin(a) * 0.03, px + Math.sin(a) * 0.04, py - Math.cos(a) * 0.03], i % 2 === 0 ? '#f29bc4' : '#e77aae');
+      }
+      poly(c, [x + 0.05, y - 0.12, x + 0.08, y - 0.15, x + 0.11, y - 0.12, x + 0.08, y - 0.09], '#f6d24a');
+      break;
+    }
     case 'cepe': {
       // Trapu : pied clair, large chapeau brun.
       poly(c, [x - 0.07, y, x + 0.07, y, x + 0.05, y - 0.17, x - 0.05, y - 0.17], '#efe2c4');

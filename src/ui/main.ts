@@ -127,6 +127,31 @@ let tenu: { id: string; origine: Vec2; depuis: number; depart: Vec2 } | null = n
 let traine: { pos: Vec2; t: number }[] = [];
 /** Où étaient, au pas d'avant, les choses qui roulent : pour les dessiner sans à-coups. */
 const avantChoses = new Map<string, Vec2>();
+const souffles: { t: number; x: number; y: number; ux: number; uy: number }[] = [];
+/**
+ * Le jeu en cours entre elles : même geste, chacune son tour, moins de dix secondes entre deux réponses.
+ * Rien n'est écrit dans le cerveau : la page ne fait que reconnaître qu'elles se répondent, et compter.
+ */
+let jeuEnCours: { nom: string; dernier: string; pas: number; echanges: number; joueuses: Set<string> } | null = null;
+const CLE_RECORDS = 'munes-j1-records';
+let records: Record<string, number> = {};
+try { records = JSON.parse(localStorage.getItem(CLE_RECORDS) ?? '{}') as Record<string, number>; } catch { /* pas de stockage */ }
+const echange = (nom: string, qui: string, pas: number): void => {
+  const j = jeuEnCours;
+  if (j && j.nom === nom && pas - j.pas < 100) {
+    j.pas = pas;
+    if (j.dernier === qui) return;
+    j.dernier = qui;
+    j.joueuses.add(qui);
+    j.echanges++;
+    if (silencieux) return;
+    if (j.echanges === 3 || j.echanges === 6 || j.echanges === 10 || j.echanges === 15) afficherNote(`⚑ ${nom} : ${[...j.joueuses].map(nomDeMune).join(' et ')} se répondent, ${j.echanges} fois de suite`);
+    if (j.echanges >= 3 && j.echanges > (records[nom] ?? 0)) {
+      records[nom] = j.echanges;
+      try { localStorage.setItem(CLE_RECORDS, JSON.stringify(records)); } catch { /* pas de stockage */ }
+    }
+  } else jeuEnCours = { nom, dernier: qui, pas, echanges: 1, joueuses: new Set([qui]) };
+};
 /** Le dernier coup porté vers l'autre par chaque Müne : pour la fente du corps et l'éclat du choc. */
 const assauts = new Map<string, { t: number; ux: number; uy: number; croise: boolean }>();
 let caresse: string | null = null;
@@ -183,6 +208,7 @@ const PREMIERES: { id: string; titre: string; comment: string }[] = [
   { id: 'eau', titre: 'Elles s’éclaboussent', comment: 'Quand l’une frappe l’eau à côté de l’autre. L’autre peut le lui rendre.' },
   { id: 'lutte', titre: 'Elles se bousculent pour jouer', comment: 'La plus hardie commence. Regarde si l’autre le lui rend.' },
   { id: 'volley', titre: 'Elles se lancent la balle', comment: 'Lance la balle entre elles : l’une l’attrape et la relance à l’autre.' },
+  { id: 'caillou', titre: 'Elle lance un caillou', comment: 'Les cailloux sont assez légers pour elle, les pierres non. Elle l’apprend en essayant de les prendre.' },
   { id: 'outil', titre: 'Elle fait tomber un fruit avec un outil', comment: 'Laisse-la avoir faim près du buisson, une branche à portée. Ne l’aide pas.' },
 ];
 const CLE_PREMIERES = 'munes-j1-premieres';
@@ -203,6 +229,9 @@ const afficherPremieres = (): void => {
     ? `<li class="eu"><b>✓</b><span>${p.titre}</span></li>`
     : `<li><b>○</b><span>${p.titre}<small>${p.comment}</small></span></li>`).join('');
   if ($('premieres').innerHTML !== html) $('premieres').innerHTML = html;
+  const meilleurs = Object.entries(records).sort((a, b) => b[1] - a[1]).map(([n, v]) => `${n} ${v}`).join(' · ');
+  const texteRecords = meilleurs ? `Leurs plus longs échanges : ${meilleurs}` : 'Quand elles se répondent trois fois de suite, c’est un jeu : il s’inscrira ici.';
+  if ($('records').textContent !== texteRecords) $('records').textContent = texteRecords;
   const titre = `À vivre avec elles · ${premieres.size} sur ${PREMIERES.length}`;
   if ($('premieresTitre').textContent !== titre) $('premieresTitre').textContent = titre;
 };
@@ -263,7 +292,7 @@ const unPas = (maintenant: number): void => {
       dernierCoupBalle = { qui: c.id, pas: m.pas };
     }
     if (d.geste === 'poser' && d.raison === 'rapporte la balle') gagner('rapporte');
-    if (d.geste === 'frapper' && (d.raison === 'croise le bâton' || d.raison === 'provoque l’autre' || d.raison === 'bouscule l’autre') || d.geste === 'pousser') {
+    if (d.geste === 'frapper' && (d.raison === 'croise le bâton' || d.raison === 'provoque l’autre' || d.raison === 'bouscule l’autre') || d.geste === 'pousser' || (d.geste === 'lancer' && c.fait?.geste === 'lancer')) {
       // Le corps suit le geste : une fente vers l'autre.
       const vers = d.vers ?? m.munes.find((x) => x.id === d.cible)?.pos;
       if (vers) { const dd = Math.max(0.01, distance(vers, c.pos)); assauts.set(c.id, { t: maintenant, ux: (vers.x - c.pos.x) / dd, uy: (vers.y - c.pos.y) / dd, croise: d.raison === 'croise le bâton' }); }
@@ -271,14 +300,33 @@ const unPas = (maintenant: number): void => {
     if (d.geste === 'frapper' && d.raison === 'croise le bâton') gagner('joute');
     if (c.fait?.geste === d.geste) {
       const surAutre = m.munes.some((x) => x.id === d.cible);
+      if (d.geste === 'lancer' && d.cible?.startsWith('caillou')) gagner('caillou');
       if (d.geste === 'lancer') gagner(d.raison === 'lance à l’autre' || d.raison === 'relance la balle' ? 'volley' : d.raison === 'lance dans l’eau' ? 'plouf' : 'lance');
       if (d.geste === 'souffler' && !surAutre && m.objets.get(d.cible ?? '')?.vit) gagner('souffle');
       if (d.geste === 'pousser' && surAutre) gagner('lutte');
       if (d.geste === 'frapper' && m.lieux.some((l) => l.id === d.cible && l.genre === 'bassin') && c.fait.atteintes?.length) gagner('eau');
     }
     if (d.geste === 'nager' && c.nage) gagner('nage');
+    // Le souffle se voit : trois petites bouffées qui partent vers ce qu'elle vise.
+    if (d.geste === 'souffler' && c.fait?.geste === 'souffler') {
+      const vers = m.objets.get(d.cible ?? '')?.pos ?? m.munes.find((x) => x.id === d.cible)?.pos;
+      if (vers) { const dd = Math.max(0.01, distance(vers, c.pos)); souffles.push({ t: maintenant, x: c.pos.x, y: c.pos.y, ux: (vers.x - c.pos.x) / dd, uy: (vers.y - c.pos.y) / dd }); }
+    }
+    // Un jeu à deux se reconnaît à ce qu'elles se répondent : on compte les échanges et on le dit.
+    if (c.fait?.geste === d.geste) {
+      const surAutre = m.munes.some((x) => x.id === d.cible);
+      const jeu = d.geste === 'frapper' && d.raison === 'croise le bâton' ? 'Bâton'
+        : d.geste === 'pousser' && surAutre ? 'Bousculade'
+        : d.geste === 'souffler' && surAutre ? 'Taquinerie'
+        : d.geste === 'frapper' && c.fait.atteintes?.length ? 'Bataille d’eau'
+        : d.geste === 'lancer' && (d.raison === 'lance à l’autre' || d.raison === 'relance la balle') ? 'Balle à la main'
+        : d.geste === 'frapper' && (d.raison === 'passe la balle' || d.raison === 'tape dans la balle') ? 'Balle au pied' : null;
+      if (jeu) echange(jeu, c.id, m.pas);
+    }
     if (d.geste === 'frapper' && d.raison === 'répond') gagner('echo');
     if (d.raison === 'mange dans la main') gagner('main');
+    // Lancer, pousser, souffler : le bras part comme pour un coup.
+    if (v && c.fait?.geste === d.geste && (d.geste === 'lancer' || d.geste === 'pousser' || d.geste === 'souffler')) v.frappe = maintenant;
     if (d.geste === 'frapper') {
       if (v) v.frappe = maintenant;
       if (d.cible) secousses.set(d.cible, maintenant);
@@ -409,7 +457,7 @@ const dessiner = (maintenant: number, alpha: number): void => {
     const as = assauts.get(c.id);
     const age = as ? maintenant - as.t : 1e9;
     const elan = as && age < 260 ? 0.3 * Math.sin((Math.PI * age) / 260) : 0;
-    const pp = elan ? { x: p.x + as!.ux * elan, y: p.y + as!.uy * elan } : p;
+    const pp = elan ? { x: p.x + as!.ux * elan, y: p.y + as!.uy * elan } : { x: p.x, y: p.y };
     if (as && as.croise && age < 130) {
       const ex = p.x + as.ux * 0.7, ey = p.y + as.uy * 0.7, r = 0.1 + 0.25 * (age / 130);
       pieces.push({ y: ey + 0.5, dessiner: () => {
@@ -419,9 +467,25 @@ const dessiner = (maintenant: number, alpha: number): void => {
         ctx.fill();
       } });
     }
+    // Elle nage : le corps s'enfonce dans l'eau et tangue.
+    if (c.nage) { dansLEau = Math.max(dansLEau, 0.72); pp.y += 0.05 * Math.sin(maintenant / 280); }
     const scene: Scene = { main: m.main, t: maintenant, lum, regard, rival, versToi, porte: c.porte ? m.objets.get(c.porte) ?? null : null, dansLEau, secousses, lueurs };
     const vue = v;
     pieces.push({ y: p.y, dessiner: () => dessinerMune(ctx, c, d, vue, pp, scene) });
+  }
+  for (let i = souffles.length - 1; i >= 0; i--) {
+    const sf = souffles[i]!;
+    const k = (maintenant - sf.t) / 450;
+    if (k > 1) { souffles.splice(i, 1); continue; }
+    pieces.push({ y: sf.y + 0.6, dessiner: () => {
+      ctx.fillStyle = `rgba(255,255,255,${0.6 * (1 - k)})`;
+      for (let n = 0; n < 3; n++) {
+        const loin = 0.4 + k * (0.6 + 0.3 * n);
+        ctx.beginPath();
+        ctx.arc(sf.x + sf.ux * loin, sf.y + sf.uy * loin - 0.55 + 0.05 * n, 0.05 + 0.05 * k + 0.02 * n, 0, 6.3);
+        ctx.fill();
+      }
+    } });
   }
   pieces.sort((a, b) => a.y - b.y);
   for (const p of pieces) p.dessiner();
@@ -645,7 +709,9 @@ const ouvrirLeCoeur = (): void => {
   document.body.classList.remove('aveugle');
   try { const brut = localStorage.getItem(CLE); if (brut && !brut.includes('"mune-2"')) localStorage.setItem(`${CLE}-seule`, brut); } catch { /* pas de stockage */ }
   premieres = new Set();
-  try { localStorage.removeItem(CLE_PREMIERES); } catch { /* pas de stockage */ }
+  records = {};
+  jeuEnCours = null;
+  try { localStorage.removeItem(CLE_PREMIERES); localStorage.removeItem(CLE_RECORDS); } catch { /* pas de stockage */ }
   const depart = structuredClone(coeur.sauvegarde) as unknown as Sauvegarde;
   installer(new Simulation(depart.graine, fabriquer, depart));
   carnet = structuredClone(coeur.carnet) as Note[];

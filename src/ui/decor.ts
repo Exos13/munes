@@ -1,7 +1,7 @@
 import type { Lieu } from '../sim/types';
 
 /**
- * Décor de la clairière : sol à facettes éclairé, eau qui miroite, herbes, fleurs, cailloux,
+ * Décor de la clairière : sol à facettes éclairé, eau qui miroite, herbes, trèfles,
  * grands troncs et racines en lisière pour donner l'échelle. Tout est dessiné en unités du monde,
  * net à tout niveau de zoom. Rien ici ne touche à la simulation.
  */
@@ -147,8 +147,9 @@ export const batirDecor = (lieux: Lieu[]): Decor => {
     const dehors = Math.max(1 - x, x - 39, 1 - y, y - 27, 0);
     const t = h2(k, 3, 20);
     const terre = bruit(x * 0.13, y * 0.13, 8) < 0.33;
-    let genre = t < 0.5 ? 'touffe' : t < 0.68 ? 'fleur' : t < 0.82 ? 'caillou' : t < 0.9 ? 'champignon' : 'trefle';
-    if (terre && genre !== 'caillou') genre = h2(k, 5, 20) < 0.5 ? 'caillou' : 'touffe';
+    // Le décor ne porte plus ni fleurs, ni cailloux, ni champignons : tous ceux qu'on voit sont de vraies choses, que l'on peut prendre.
+    let genre = t < 0.72 ? 'touffe' : 'trefle';
+    if (terre) genre = 'touffe';
     if (dehors > 0.5) genre = t < 0.6 ? 'fougere' : 'touffe';
     if (eauA(x, y, 0.35) < 0.5 && t < 0.6) genre = 'roseau';
     elements.push({ x, y, genre, g: 0.7 + h2(k, 4, 20) * 0.7, t: h2(k, 6, 20) });

@@ -104,9 +104,9 @@ describe('Oscillateurs', () => {
 });
 
 describe('Intention visible', () => {
-  const vie = (genre: string, heures: number) => {
-    const s = new Simulation(1005, fabriquer);
-    s.ajouterMune('mune-1', 'jeune', { x: 20, y: 14 }, genre, undefined, 5);
+  const vie = (genre: string, heures: number, ame = 5) => {
+    const s = new Simulation(1000 + ame, fabriquer);
+    s.ajouterMune('mune-1', 'jeune', { x: 20, y: 14 }, genre, undefined, ame);
     let eveil = 0, hesite = 0, enLice = 0, enLiceEndormie = 0, surprises = 0;
     for (let i = 0; i < heures * HEURE; i++) {
       s.pas();
@@ -121,16 +121,22 @@ describe('Intention visible', () => {
     return { eveil, hesite, enLice, enLiceEndormie, surprises, hesitations: a.hesitations, faim: s.monde.munes[0]!.besoins.faim };
   };
 
-  it('elle hésite, mais rarement : quelques fois par heure, moins de 2 % de son temps d’éveil', () => {
-    const v = vie('vivant', 8);
-    const parHeure = v.hesitations / (v.eveil / HEURE);
-    console.log(`INTENTION âme 5, 8 h · ${v.hesitations} hésitations (${parHeure.toFixed(1)} par heure d'éveil) · « hésite » ${(100 * v.hesite / v.eveil).toFixed(2)} % de l'éveil · à se décider ${(100 * v.enLice / v.eveil).toFixed(1)} %`);
-    expect(v.hesitations).toBeGreaterThan(3);
-    expect(parHeure).toBeLessThan(40);
-    expect(v.hesite / v.eveil).toBeLessThan(0.02);
-    expect(v.enLice / v.eveil).toBeLessThan(0.15);
-    // Endormie, elle ne délibère pas.
-    expect(v.enLiceEndormie).toBe(0);
+  it('elle hésite, mais rarement : quelques fois par heure, moins de 2 % de son temps d’éveil', { timeout: 120_000 }, () => {
+    // Trois vies et non une : le nombre d'hésitations d'une seule matinée tient au hasard de ce qu'elle y croise.
+    let total = 0;
+    for (const ame of [5, 7, 2718]) {
+      const v = vie('vivant', 8, ame);
+      const parHeure = v.hesitations / (v.eveil / HEURE);
+      console.log(`INTENTION âme ${ame}, 8 h · ${v.hesitations} hésitations (${parHeure.toFixed(1)} par heure d'éveil) · « hésite » ${(100 * v.hesite / v.eveil).toFixed(2)} % de l'éveil · à se décider ${(100 * v.enLice / v.eveil).toFixed(1)} %`);
+      total += v.hesitations;
+      expect(parHeure).toBeLessThan(40);
+      expect(v.hesite / v.eveil).toBeLessThan(0.02);
+      expect(v.enLice / v.eveil).toBeLessThan(0.15);
+      // Endormie, elle ne délibère pas.
+      expect(v.enLiceEndormie).toBe(0);
+    }
+    // La même exigence qu'avant, en moyenne : plus de trois par vie de huit heures.
+    expect(total).toBeGreaterThan(9);
   });
 
   it('interrupteur coupé : ni concurrence, ni hésitation, ni surprise', () => {

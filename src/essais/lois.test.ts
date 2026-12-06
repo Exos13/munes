@@ -98,6 +98,26 @@ describe('Pousser', () => {
     expect(m.appliquer(a, d('pousser', { cible: feuille.id })).reussi).toBe(true);
   });
 
+  it('poussée de dos, elle le sent ; une compagne à deux cases dans son dos, elle la sait là sans voir ce qu’elle fait', () => {
+    const m = new Monde(11);
+    const a = m.ajouterMune('a', 'jeune', { x: 20, y: 14 });
+    const b = m.ajouterMune('b', 'jeune', { x: 22, y: 14 });
+    // b regarde à l'opposé de a, qui est à deux cases dans son dos.
+    b.orientation = 0;
+    a.orientation = 0;
+    expect(m.percevoir(b).acteurs.find((x) => x.id === 'a')).toEqual({ id: 'a', genre: 'mune', pos: { x: 20, y: 14 } });
+    // a s'approche dans son dos et la pousse : b recule, se retrouve à près de deux cases, toujours de dos.
+    a.pos = { x: 20.75, y: 14 };
+    expect(m.appliquer(a, d('pousser', { cible: 'b' })).reussi).toBe(true);
+    const sentie = m.percevoir(b).acteurs.find((x) => x.id === 'a');
+    expect(sentie?.geste).toBe('pousser');
+    expect(sentie?.cible).toBe('toi');
+    // À cinq cases dans son dos : ni vue ni sentie.
+    a.pos = { x: 15, y: 14 };
+    m.appliquer(a, d('attendre'));
+    expect(m.percevoir(b).acteurs.find((x) => x.id === 'a')).toBeUndefined();
+  });
+
   it('jamais dans l’eau profonde', () => {
     const m = new Monde(11);
     const fond = m.lieux.find((l) => l.genre === 'eauProfonde')!;
@@ -134,5 +154,71 @@ describe('L’eau', () => {
     expect(b.mouille).toBe(1);
     expect(loin.mouille).toBe(0);
     expect(m.percevoir(b).acteurs.find((x) => x.id === 'a')!.cible).toBe('toi');
+  });
+});
+
+describe('Cailloux, eau profonde, nage', () => {
+  it('une jeune ne soulève pas une pierre, mais porte et lance un caillou', () => {
+    const { m, ici } = monde();
+    const c = m.ajouterMune('a', 'jeune', ici);
+    const pierre = chose(m, 'pierre', { x: ici.x + 0.5, y: ici.y });
+    expect(m.appliquer(c, d('prendre', { cible: pierre.id })).reussi).toBe(false);
+    const caillou = chose(m, 'caillou', { x: ici.x - 0.5, y: ici.y });
+    expect(m.appliquer(c, d('prendre', { cible: caillou.id })).reussi).toBe(true);
+    expect(m.appliquer(c, d('lancer', { cible: caillou.id, vers: { x: ici.x + 10, y: ici.y } })).reussi).toBe(true);
+    laisser(m, 60);
+    expect(caillou.pos.x - ici.x).toBeGreaterThan(1.5);
+  });
+
+  it('ce qui tombe dans l’eau profonde revient au bord, où elle peut le reprendre', () => {
+    const m = new Monde(11);
+    const fond = m.lieux.find((l) => l.genre === 'eauProfonde')!;
+    const depuis = { x: fond.pos.x - fond.rayon - 2, y: fond.pos.y };
+    const c = m.ajouterMune('a', 'jeune', depuis);
+    const caillou = chose(m, 'caillou', depuis);
+    m.appliquer(c, d('prendre', { cible: caillou.id }));
+    m.appliquer(c, d('lancer', { cible: caillou.id, vers: { ...fond.pos } }));
+    laisser(m, 60);
+    expect(caillou.vit).toBeUndefined();
+    expect(distance(caillou.pos, fond.pos)).toBeGreaterThan(fond.rayon);
+    expect(distance(caillou.pos, fond.pos)).toBeLessThan(fond.rayon + 1);
+  });
+
+  it('rien ne pousse dans l’eau, le nid ou le buisson : dix clairières, une journée de repousse', () => {
+    for (let graine = 1; graine <= 10; graine++) {
+      const m = new Monde(graine);
+      for (let tour = 0; tour < 12; tour++) {
+        for (const o of m.objets.values()) {
+          if (o.genre === 'fruit' || o.genre === 'coque' || o.genre === 'ecorce' || o.genre === 'balle') continue;
+          const dedans = m.lieux.find((l) => distance(l.pos, o.pos) <= l.rayon && (l.genre !== 'buisson' || o.genre !== 'feuille'));
+          expect(dedans, `${o.genre} dans ${dedans?.id} (graine ${graine})`).toBeUndefined();
+        }
+        // Tout ce qui repousse est ôté : la clairière doit en refaire, et le remettre au sec.
+        for (const o of [...m.objets.values()]) if (['herbe', 'fleur', 'cepe', 'amanite'].includes(o.genre)) m.objets.delete(o.id);
+        laisser(m, 72000);
+      }
+    }
+  });
+
+  it('une chose que la main lâche dans l’eau profonde revient au bord', () => {
+    const m = new Monde(11);
+    const fond = m.lieux.find((l) => l.genre === 'eauProfonde')!;
+    const fruit = m.ajouterObjet('fruit', { x: 20, y: 20 });
+    m.appliquerEntree({ pas: 0, genre: 'saisir', objet: fruit.id });
+    m.appliquerEntree({ pas: 0, genre: 'deplacer', objet: fruit.id, vers: { x: fond.pos.x + 0.4, y: fond.pos.y - 0.3 } });
+    laisser(m, 12);
+    expect(distance(fruit.pos, fond.pos)).toBeGreaterThan(fond.rayon);
+    expect(distance(fruit.pos, fond.pos)).toBeLessThan(fond.rayon + 1);
+  });
+
+  it('en nageant, elle avance dans le bassin sans en sortir', () => {
+    const m = new Monde(11);
+    const bassin = m.lieux.find((l) => l.genre === 'bassin')!;
+    const c = m.ajouterMune('a', 'jeune', { ...bassin.pos });
+    const vers = { x: bassin.pos.x + bassin.rayon * 0.55, y: bassin.pos.y };
+    for (let i = 0; i < 40; i++) m.appliquer(c, d('nager', { vers }));
+    expect(c.pos.x - bassin.pos.x).toBeGreaterThan(0.5);
+    for (let i = 0; i < 400; i++) m.appliquer(c, d('nager', { vers: { x: bassin.pos.x + 50, y: bassin.pos.y } }));
+    expect(distance(c.pos, bassin.pos)).toBeLessThan(bassin.rayon);
   });
 });

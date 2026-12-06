@@ -27,6 +27,8 @@ describe('Le départ « cœur du jeu »', () => {
     for (const c of s.monde.munes) {
       expect(confiance(s, c.id)).toBeGreaterThan(0.8);
       expect(Math.max(c.besoins.faim, c.besoins.soif, c.besoins.sommeil)).toBeLessThan(0.7);
+      // Ni transie ni trempée : sinon ses premières minutes devant le joueur se passent au nid.
+      expect(c.besoins.chaleur).toBeLessThan(0.4);
       expect(c.endormie).toBe(false);
     }
     const fruits = [...s.monde.objets.values()].filter((o) => o.genre === 'fruit').length;
@@ -99,66 +101,60 @@ describe('Le jeu d’écho', () => {
 });
 
 describe('Encourager', () => {
-  it('une caresse pendant un geste : elle comprend lequel ; l’effet sur les dix minutes suivantes est mesuré', () => {
-    const GESTES = ['frappe', 'prend', 'touche', 'pose'];
-    const mesurer = (id: string, decalage: number, geste: string | null): { avant: Map<string, number>; apres: number; notes: number } => {
+  it('une caresse pendant un geste : elle comprend lequel, et le refait davantage tant qu’on l’encourage', { timeout: 300_000 }, () => {
+    const GESTES = ['frapper', 'prendre', 'lancer', 'poser', 'toucher'];
+    /**
+     * Dix minutes où la main se tient à trois cases, puis dix minutes de plus. Si `caresser`, la main la caresse
+     * une fois au début de chaque épisode du geste (repris après plus de cinq secondes), pendant les dix premières.
+     * On compte les gestes réellement faits : chaque coup, chaque prise, chaque lancer.
+     */
+    const jouer = (id: string, decalage: number, geste: string | null, caresser: boolean) => {
       const s = ouvrir();
       s.avancer(decalage);
       const c = s.monde.munes.find((m) => m.id === id)!;
-      const avant = new Map<string, number>();
-      let notes = 0, apres = 0, prec = '', caresse = 0;
+      const episodes = new Map<string, number>();
+      const vu = new Map<string, number>();
+      let pendant = 0, apres = 0, notes = 0, caresse = 0, prec = '';
       for (let i = 0; i < 12000; i++) {
-        // La main se tient à trois cases d'elle, sans rien faire d'autre.
         if (i % 50 === 0) s.jouer({ pas: s.monde.pas, genre: 'main', vers: { x: Math.min(37, c.pos.x + 3), y: c.pos.y } });
         if (caresse > 0 && i % 8 === 0) { s.jouer({ pas: s.monde.pas, genre: 'caresser', mune: id }); caresse--; }
         s.pas();
         const d = s.dernieresDecisions.get(id)!;
-        if (d.raison !== prec) {
-          if (GESTES.includes(d.raison)) {
-            if (i < 6000) avant.set(d.raison, (avant.get(d.raison) ?? 0) + 1);
-            else if (d.raison === geste) apres++;
-            if (d.raison === geste && i < 6000) caresse = 4;
+        if (GESTES.includes(d.geste)) {
+          const neuf = i - (vu.get(d.geste) ?? -999) > 50;
+          vu.set(d.geste, i);
+          if (neuf) {
+            if (i < 6000) episodes.set(d.geste, (episodes.get(d.geste) ?? 0) + 1);
+            if (d.geste === geste && caresser && i < 6000) caresse = 4;
           }
-          prec = d.raison;
+          if (d.geste === geste && d.geste !== prec) { if (i < 6000) pendant++; else apres++; }
         }
+        prec = d.geste;
         for (const n of d.notes ?? []) if (n.startsWith('se sent encouragée')) notes++;
       }
-      return { avant, apres, notes };
+      return { episodes, pendant, apres, notes };
     };
-    let mieux = 0, comprises = 0, parties = 0;
+    let mieux = 0, comprises = 0, parties = 0, avec = 0, sans = 0, apresAvec = 0, apresSans = 0;
     for (const id of ['mune-1', 'mune-2']) {
-      for (const decalage of [0, 700, 1400]) {
+      for (const decalage of [0, 350, 700, 1050, 1400, 1750]) {
         // Un geste qu'elle fait d'elle-même sans en être déjà rassasiée : le deuxième en fréquence, à défaut le premier.
-        const tri = [...mesurer(id, decalage, null).avant].sort((a, b) => b[1] - a[1]);
+        const tri = [...jouer(id, decalage, null, false).episodes].sort((x, y) => y[1] - x[1]);
         const geste = (tri[1] ?? tri[0])?.[0];
         if (!geste) continue;
-        const essai = mesurer(id, decalage, geste);
-        // Le témoin compte le même geste sans que personne ne le caresse.
-        const compte = mesurerSans(id, decalage, geste);
+        const essai = jouer(id, decalage, geste, true);
+        const temoin = jouer(id, decalage, geste, false);
         parties++;
-        if (essai.apres > compte) mieux++;
+        avec += essai.pendant; sans += temoin.pendant; apresAvec += essai.apres; apresSans += temoin.apres;
+        if (essai.pendant > temoin.pendant) mieux++;
         if (essai.notes > 0) comprises++;
-        console.log(`ENCOURAGER ${id} +${decalage} « ${geste} » : ${compte} fois sans caresse, ${essai.apres} fois après avoir été encouragée · compris ${essai.notes}`);
+        console.log(`ENCOURAGER ${id} +${decalage} « ${geste} » : ${temoin.pendant} fois sans caresse, ${essai.pendant} fois encouragée · ensuite ${temoin.apres} et ${essai.apres} · compris ${essai.notes}`);
       }
     }
-    console.log(`ENCOURAGER refait davantage dans ${mieux} parties sur ${parties} · comprises ${comprises}`);
+    console.log(`ENCOURAGER refait davantage dans ${mieux} parties sur ${parties} · en tout ${avec} contre ${sans} · dix minutes plus tard ${apresAvec} contre ${apresSans} · comprises ${comprises}`);
     expect(comprises).toBeGreaterThanOrEqual(parties - 1);
-    // L'effet sur la fréquence du geste varie trop d'une partie à l'autre pour être exigé : il est mesuré et consigné au journal.
-    // Ce qui est exigé, c'est le mécanisme, vérifié directement dans l'essai suivant.
-
-    function mesurerSans(id: string, decalage: number, geste: string): number {
-      const s = ouvrir();
-      s.avancer(decalage);
-      const c = s.monde.munes.find((m) => m.id === id)!;
-      let n = 0, prec = '';
-      for (let i = 0; i < 12000; i++) {
-        if (i % 50 === 0) s.jouer({ pas: s.monde.pas, genre: 'main', vers: { x: Math.min(37, c.pos.x + 3), y: c.pos.y } });
-        s.pas();
-        const r = s.dernieresDecisions.get(id)!.raison;
-        if (r !== prec) { if (i >= 6000 && r === geste) n++; prec = r; }
-      }
-      return n;
-    }
+    // Ce que le joueur doit voir : sur l'ensemble des parties, le geste encouragé revient nettement plus souvent.
+    expect(avec).toBeGreaterThan(1.2 * sans);
+    expect(mieux).toBeGreaterThanOrEqual(parties / 2);
   });
 
   it('le plaisir ajouté par la caresse est réel, borné, et s’éteint si elle ne l’encourage plus', () => {

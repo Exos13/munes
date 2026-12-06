@@ -81,8 +81,10 @@ describe('Le bâton à deux', () => {
       b!.pos = { x: a!.pos.x + 3, y: a!.pos.y };
       const branches = [...s.monde.objets.values()].filter((o) => o.genre === 'branche' && o.porteur === null);
       const poser = (id: string, vers: { x: number; y: number }): void => {
+        // Comme au doigt : il la saisit, la porte une seconde et demie sous leurs yeux, puis la pose.
         s.jouer({ pas: s.monde.pas, genre: 'main', vers });
         s.jouer({ pas: s.monde.pas, genre: 'saisir', objet: id });
+        s.avancer(15);
         s.jouer({ pas: s.monde.pas, genre: 'deplacer', objet: id, vers });
         s.avancer(15);
       };

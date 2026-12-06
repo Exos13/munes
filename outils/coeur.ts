@@ -50,8 +50,13 @@ for (let h = 8; h < 8 + JOURS * 24; h++) {
 }
 // Elle s'arrête en fin d'après-midi, les Münes éveillées, la main partie.
 s.avancer(9 * 36000);
-// Le cœur du jeu s'ouvre sur des Münes éveillées et reposées : on attend ce moment, six heures au plus.
-for (let i = 0; i < 6 * 36000 && s.monde.munes.some((c) => c.endormie || c.besoins.sommeil > 0.3); i++) s.pas();
+// Le cœur du jeu s'ouvre sur des Münes éveillées, reposées, sèches et qui n'ont pas froid : on attend ce moment, six heures au plus.
+// Et qui ne sortent pas à l'instant d'une longue partie de bâton ou de balle : lassées, elles bouderaient l'invitation du joueur.
+const lasse = (id: string): boolean => {
+  const las = (s.cerveau(id) as unknown as { lasGeste: Map<string, { n: number; t: number }> }).lasGeste;
+  return ['joute', 'balle'].some((k) => { const l = las.get(k); return !!l && l.n * Math.exp(-(s.monde.t - l.t) / 600000) > 1; });
+};
+for (let i = 0; i < 6 * 36000 && s.monde.munes.some((c) => c.endormie || c.besoins.sommeil > 0.3 || c.besoins.chaleur > 0.3 || c.mouille > 0.3 || lasse(c.id)); i++) s.pas();
 // Le carnet garde ce qu'elles ont appris en trois jours : le journal allégé ne le contient plus.
 const carnet: { t: number; heure: number; texte: string; qui: string }[] = [];
 for (const c of s.monde.munes) {

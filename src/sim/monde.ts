@@ -33,6 +33,10 @@ export const MODELES: Record<string, Proprietes> = {
   amanite: p(0, 0.2, 0.7, 0.5, 0.1, 0.1, 0, 0.9, 0),
   // Une touffe d'herbe arrachée : souple et large, elle garnit le nid comme une feuille.
   herbe: p(0, 0, 0.4, 0.9, 0.7, 0.05, 0, 0, 0),
+  // Un caillou : petit, dur, assez léger pour être porté et lancé. C'est lui qui fait les beaux « plouf ».
+  caillou: p(0, 1, 0.05, 0, 0.05, 0.25, 0.1, 0, 0.5),
+  // Une fleur cueillie : presque rien, elle s'envole au moindre souffle.
+  fleur: p(0, 0, 0.3, 0.8, 0.2, 0.02, 0, 0, 0),
   // Une boule de mousse serrée : légère, ronde, elle roule quand on la pousse.
   balle: p(0, 0.1, 0, 0.9, 0.6, 0.1, 0, 0, 0.1),
 };
@@ -177,10 +181,29 @@ export class Monde {
     this.ajouterObjet('balle', { x: 17.5, y: 16.5 });
     for (let i = 0; i < 2; i++) { this.ajouterObjet('cepe', this.auHasard()); this.ajouterObjet('amanite', this.auHasard()); }
     for (let i = 0; i < 4; i++) this.ajouterObjet('herbe', this.auHasard());
+    for (let i = 0; i < 4; i++) { this.ajouterObjet('caillou', this.auHasard()); this.ajouterObjet('fleur', this.auHasard()); }
   }
 
+  /** Un endroit de la clairiere ou une chose peut pousser ou tomber : ni dans l'eau, ni dans le nid, ni dans le buisson. */
   private auHasard(): Vec2 {
-    return { x: this.hasard.entre(3, LARGEUR - 3), y: this.hasard.entre(3, HAUTEUR - 3) };
+    let pos: Vec2 = { x: this.hasard.entre(3, LARGEUR - 3), y: this.hasard.entre(3, HAUTEUR - 3) };
+    for (let essai = 0; essai < 12 && this.lieux.some((l) => distance(l.pos, pos) <= l.rayon + 0.9); essai++) {
+      pos = { x: this.hasard.entre(3, LARGEUR - 3), y: this.hasard.entre(3, HAUTEUR - 3) };
+    }
+    return pos;
+  }
+
+  /** Le courant ramene au bord ce qui se trouve dans l'eau profonde : rien n'y reste hors d'atteinte. */
+  private ramenerAuBord(o: Objet, eau: Lieu): void {
+    const loin = distance(o.pos, eau.pos);
+    // Au centre exact, il n'y a pas de cote plus proche : elle sort vers la clairiere.
+    const ux = loin > 0.01 ? (o.pos.x - eau.pos.x) / loin : 1;
+    const uy = loin > 0.01 ? (o.pos.y - eau.pos.y) / loin : 0;
+    // Assez loin de l'eau pour qu'une Mune qui la craint ose venir la chercher.
+    o.pos = { x: eau.pos.x + ux * (eau.rayon + 0.9), y: eau.pos.y + uy * (eau.rayon + 0.9) };
+    delete o.dansLEau;
+    delete o.vit;
+    delete o.jete;
   }
 
   /** Un fruit se détache du buisson et tombe devant lui. */
@@ -254,7 +277,14 @@ export class Monde {
     }
     const porte = c.porte ? this.objets.get(c.porte) : undefined;
     const acteurs: Perception['acteurs'] = [];
-    for (const m of this.munes) if (m.id !== c.id && voit(m.pos)) acteurs.push({ id: m.id, genre: 'mune', pos: { ...m.pos }, ...(m.fait && !m.endormie ? { geste: m.fait.geste, ...(m.fait.cible ? { cible: m.fait.cible === c.id || m.fait.atteintes?.includes(c.id) ? 'toi' : m.fait.cible } : {}) } : {}) });
+    for (const m of this.munes) {
+      if (m.id === c.id) continue;
+      // Ce qu'une autre lui fait, elle le sent sans le voir : touchée, poussée, soufflée, éclaboussée, même de dos.
+      const visee = !!m.fait && !m.endormie && (m.fait.cible === c.id || !!m.fait.atteintes?.includes(c.id));
+      if (voit(m.pos) || visee) acteurs.push({ id: m.id, genre: 'mune', pos: { ...m.pos }, ...(m.fait && !m.endormie ? { geste: m.fait.geste, ...(m.fait.cible ? { cible: visee ? 'toi' : m.fait.cible } : {}) } : {}) });
+      // Une compagne à moins de trois cases se sent aussi sans la regarder : elle sait qu'elle est là, pas ce qu'elle fait.
+      else if (distance(m.pos, c.pos) < 3) acteurs.push({ id: m.id, genre: 'mune', pos: { ...m.pos } });
+    }
     // La main est grande : à moins de six cases, elle la sent même sans la regarder.
     // Un doigt se pose où il peut ; à trois cases, elle passait à côté sans la remarquer.
     // Une main qui vient de se poser se remarque de loin : pendant quatre secondes, jusqu'à seize cases.
@@ -531,7 +561,16 @@ export class Monde {
       }
       case 'nager': {
         // Dans le bassin : elle se mouille, se lave, et prend froid à la longue.
-        if (this.lieuA(c.pos, 'bassin')) {
+        const bain = this.lieuA(c.pos, 'bassin');
+        if (bain) {
+          // Elle avance dans l'eau, lentement, vers le point qu'elle vise, sans sortir du bassin.
+          if (d.vers && distance(d.vers, bain.pos) < bain.rayon - 0.2) {
+            const loin = distance(d.vers, c.pos);
+            if (loin > 0.08) {
+              c.orientation = Math.atan2(d.vers.y - c.pos.y, d.vers.x - c.pos.x);
+              c.pos = { x: c.pos.x + ((d.vers.x - c.pos.x) / loin) * 0.05, y: c.pos.y + ((d.vers.y - c.pos.y) / loin) * 0.05 };
+            }
+          }
           c.nage = true;
           c.mouille = 1;
           c.besoins.proprete = borner(c.besoins.proprete - 0.004);
@@ -742,6 +781,8 @@ export class Monde {
         o.dansLEau = true;
         this.sonsNouveaux.push({ pos: { ...o.pos }, secteur: 0, hauteur: 0.25 + 0.5 * (1 - o.props.lourd), duree: 0.2 + 0.3 * o.props.lourd, t: this.t });
         for (const m of this.munes) if (distance(m.pos, o.pos) <= 1.5) m.mouille = 1;
+        // Dans l'eau profonde, personne n'irait la chercher : le courant la ramène au bord.
+        if (eau.genre === 'eauProfonde') this.ramenerAuBord(o, eau);
         delete o.vit;
         delete o.jete;
         continue;
@@ -753,6 +794,11 @@ export class Monde {
       if (Math.hypot(o.vit.x, o.vit.y) < 0.012) { delete o.vit; delete o.jete; }
     }
     this.pas++;
+    if (this.pas % 10 === 0) {
+      // Une chose posee ou lachee dans l'eau profonde (par une Mune, par la main) n'y reste pas non plus.
+      const fond = this.lieux.find((l) => l.genre === 'eauProfonde');
+      if (fond) for (const o of this.objets.values()) if (o.porteur === null && !o.vit && distance(o.pos, fond.pos) <= fond.rayon) this.ramenerAuBord(o, fond);
+    }
     if (this.pas % 6000 === 0) {
       // Le buisson refait un fruit toutes les dix minutes, jusqu'à quatre.
       const buisson = this.lieux.find((l) => l.genre === 'buisson');
@@ -765,8 +811,9 @@ export class Monde {
       for (const o of this.objets.values()) if (o.genre === 'feuille') feuilles++;
       if (buisson && feuilles < 6) this.ajouterObjet('feuille', this.pres(buisson.pos, buisson.rayon + 2));
       // L'herbe repousse et les champignons reviennent : jamais plus de quatre touffes, ni plus de quatre champignons.
-      let herbes = 0, champignons = 0;
-      for (const o of this.objets.values()) { if (o.genre === 'herbe') herbes++; else if (o.genre === 'cepe' || o.genre === 'amanite') champignons++; }
+      let herbes = 0, champignons = 0, fleurs = 0;
+      for (const o of this.objets.values()) { if (o.genre === 'herbe') herbes++; else if (o.genre === 'fleur') fleurs++; else if (o.genre === 'cepe' || o.genre === 'amanite') champignons++; }
+      if (fleurs < 4) this.ajouterObjet('fleur', this.auHasard());
       if (herbes < 4) this.ajouterObjet('herbe', this.auHasard());
       if (champignons < 4) this.ajouterObjet(this.hasard.entre(0, 1) < 0.5 ? 'cepe' : 'amanite', this.auHasard());
       // La garniture du nid se tasse : une feuille de moins par jour.

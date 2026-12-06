@@ -118,7 +118,7 @@ export class Simulation {
       }
       if (d.notes) for (const note of d.notes) this.journal.ajouter(m.t, 'cerveau', id, { note }, cause);
       const marquant = effet.evenement !== null ||
-        (effet.reussi && ['manger', 'boire', 'frapper', 'soulager', 'prendre', 'poser', 'remplir', 'verser'].includes(d.geste));
+        (effet.reussi && ['manger', 'boire', 'frapper', 'soulager', 'prendre', 'poser', 'remplir', 'verser', 'lancer', 'souffler', 'pousser'].includes(d.geste));
       if (marquant) {
         this.journal.ajouter(m.t, 'effet', id,
           { geste: d.geste, cible: d.cible ?? null, evenement: effet.evenement, x: Math.round(c.pos.x * 100) / 100, y: Math.round(c.pos.y * 100) / 100 }, cause);

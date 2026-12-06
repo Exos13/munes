@@ -32,11 +32,14 @@ describe('La balle', () => {
     for (let i = 0; i < 150; i++) { m.cloreLePas(); expect(balle.pos.x).toBeLessThanOrEqual(38.5); expect(balle.pos.y).toBeLessThanOrEqual(26.5); }
   });
 
-  it('dix lancers près d’elles : elles courent après une fois sur deux au moins, tapent dedans, et l’une d’elles la rapporte', () => {
-    const s = ouvrir();
-    const balle = [...s.monde.objets.values()].find((o) => o.genre === 'balle')!;
+  it('trois parties de dix lancers près d’elles : elles courent après une fois sur deux au moins, tapent dedans, et l’une d’elles la rapporte', () => {
+    // Trois parties et non une : d'une partie à l'autre, elles suivent de cinq à huit lancers sur dix.
     let suivis = 0, rapports = 0, echanges = 0, coups = 0, renvois = 0, donnees = 0;
     const rapporteuses = new Set<string>();
+    for (const decalage of [0, 500, 1000]) {
+    const s = ouvrir();
+    s.avancer(decalage);
+    const balle = [...s.monde.objets.values()].find((o) => o.genre === 'balle')!;
     let dernier: { qui: string; pas: number } | null = null;
     for (let lancer = 0; lancer < 10; lancer++) {
       // Le joueur va chercher la balle, revient entre elles deux, et la lance.
@@ -75,12 +78,13 @@ describe('La balle', () => {
       }
       if (suivi) suivis++;
     }
-    console.log(`BALLE dix lancers · suivis ${suivis} · coups dans la balle ${coups} · renvois vers la main ${renvois} · échanges entre elles ${echanges} · donnée à la main qui s’approche ${donnees} fois · rapportée ${rapports} fois par ${[...rapporteuses].join(', ') || 'aucune'}`);
-    expect(suivis).toBeGreaterThanOrEqual(5);
-    expect(rapports).toBeGreaterThanOrEqual(1);
-    // La balle revient vers quelqu'un au moins une fois : vers la main, ou de l'une à l'autre.
-    expect(renvois + echanges).toBeGreaterThanOrEqual(1);
     // Elles ne se bousculent pas dessus et ne restent pas coincées : la balle finit libre, dans la clairière.
     expect(distance(balle.pos, { x: 20, y: 14 })).toBeLessThan(25);
+    }
+    console.log(`BALLE trente lancers en trois parties · suivis ${suivis} · coups dans la balle ${coups} · renvois vers la main ${renvois} · échanges entre elles ${echanges} · donnée à la main qui s’approche ${donnees} fois · rapportée ${rapports} fois par ${[...rapporteuses].join(', ') || 'aucune'}`);
+    expect(suivis).toBeGreaterThanOrEqual(15);
+    expect(rapports).toBeGreaterThanOrEqual(3);
+    // La balle revient vers quelqu'un au moins une fois : vers la main, ou de l'une à l'autre.
+    expect(renvois + echanges).toBeGreaterThanOrEqual(3);
   });
 });

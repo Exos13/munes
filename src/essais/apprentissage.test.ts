@@ -194,7 +194,7 @@ describe('Apprivoisement', () => {
     const s = new Simulation(56, fabriquer);
     s.ajouterMune('mune-1', 'jeune', { x: 20, y: 14 }, 'vivant', undefined, 3);
     s.avancer(HEURE);
-    // Elle a faim, et il n'y a plus d'autre fruit que celui que la main lui tend, immobile, à trois cases d'elle.
+    // Elle a faim, et il n'y a plus rien d'autre à manger que le fruit que la main lui tend, immobile, à trois cases d'elle.
     s.monde.munes[0]!.besoins.faim = 0.75;
     const pos = s.monde.munes[0]!.pos;
     const fruit = s.monde.ajouterObjet('fruit', { x: pos.x + 3, y: pos.y });
@@ -204,7 +204,8 @@ describe('Apprivoisement', () => {
     let mange = -1;
     for (let i = 0; i < 12000 && mange < 0; i++) {
       buisson.fruits = 0;
-      for (const o of [...s.monde.objets.values()]) if (o.genre === 'fruit' && o.id !== fruit.id) s.monde.objets.delete(o.id);
+      // Ni autre fruit ni champignon : depuis que la clairière en fait pousser, elle allait se nourrir ailleurs.
+      for (const o of [...s.monde.objets.values()]) if (o.props.comestible > 0.5 && o.id !== fruit.id) s.monde.objets.delete(o.id);
       s.pas();
       if (!s.monde.objets.has(fruit.id)) mange = i;
     }

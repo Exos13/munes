@@ -146,6 +146,10 @@ export class Memoire {
       agrement /= poids;
       echecs /= poids;
     }
+    // Le vécu prime aussi sur ce qu'un geste fait apparaître : ce qu'elle a fait elle-même trois fois à une chose
+    // sans rien voir venir, elle n'en attend plus rien, quoi que promette un geste voisin. Sans cela, un fruit tombé
+    // par hasard pendant qu'elle frappait une touffe d'herbe lui faisait frapper une feuille des heures, affamée.
+    if (r.type !== 'lieu' && proche && !proche.instinct && !proche.produit && proche.n >= 3) produit = null;
     const rappel = { delta, agrement, confiance: poids / (poids + 0.4), reussite: 1 - echecs, proche, produit };
     this.rappels.set(cle, rappel);
     return rappel;

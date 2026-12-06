@@ -524,3 +524,72 @@ dix activités dont cinq à deux ; aller plus loin pour voir le cerveau réagir.
   l'essai de la prise retire toute autre nourriture et représente un fruit tant qu'elle n'est pas
   partie le chercher.
 
+
+## 6 décembre 2026, 13 h — corriger ce qui a été trouvé, et le garder comme règle
+
+Demande de Flo à 12 h 18 : « Corrige tout ce qui ne va pas avant que je teste. D'ailleurs j'aimerais
+que quand tu trouves des choses qui ne vont pas tu les corriges et trouves des solutions. »
+
+- **Règle de travail, permanente.** Un défaut trouvé ne finit plus dans une liste : il est corrigé
+  dans le même lot, avec un essai qui le garde. Le « regard critique » de fin de lot ne contient
+  plus que ce qui n'a pas pu l'être, avec la raison.
+- **Rien ne pousse ni ne reste hors d'atteinte.** Feuilles, herbes, fleurs, champignons, cailloux
+  naissent au sec, hors de l'eau, du nid et du buisson. Ce qui se retrouve dans l'eau profonde,
+  lancé, posé ou lâché par la main, est ramené au bord par le courant, assez loin de l'eau pour
+  qu'une Müne qui la craint vienne le chercher. Un cèpe poussé dans l'eau profonde affamait une
+  Müne à mort : elle tournait autour sans pouvoir l'atteindre.
+- **La caresse qui encourage se voit.** Mesuré sur 24 parties, l'encouragement ne changeait rien à
+  la conduite (le supplément de plaisir existait en mémoire, mais la lassitude l'écrasait). Une
+  caresse reçue pour un geste laisse maintenant un élan d'une minute et demie : elle a envie de
+  refaire ce geste, tout de suite. C'est un poids dans la volonté, pas un ordre ; chaque reprise
+  l'use (il perd quatre dixièmes à chaque fois), un besoin qui presse le retient, et il retombe
+  seul si la main n'encourage plus. Encouragée à lancer, elle reprend d'abord quelque chose ;
+  encouragée à prendre, elle pose pour reprendre.
+- **L'essai d'encouragement mesure ce que le joueur voit** : une caresse par épisode du geste, et le
+  compte des gestes réellement faits pendant qu'on l'encourage, contre la même partie sans caresse.
+  L'ancien comptait les changements d'intention, que la caresse elle-même gonflait.
+- **Nager est un effort, pas un repos.** La volonté rangeait la nage avec « se poser » : fatiguée,
+  elle allait nager pour se reposer, en sortait plus fatiguée et trempée, et recommençait (84 bains
+  par heure, transie 39 % du temps pour celle qui aime l'eau).
+- **Le froid du bain s'apprend.** Mouillée par son propre jeu d'eau, elle mesure, une fois sèche, ce
+  qu'elle y a perdu de chaleur, et le pèse la fois suivante : déjà transie, elle ne retourne pas à
+  l'eau. Ce qu'elle peut croire y perdre est plafonné, pour qu'une série de bains ne l'en dégoûte
+  pas à jamais.
+- **Le départ « cœur du jeu » attend qu'elles soient sèches et n'aient pas froid.** Sinon l'une
+  passait ses premières minutes au nid, et refusait l'écho (elle n'y joue que si rien ne presse).
+- **Besoins avant plaisirs, par principe.** Quand un besoin dépasse 0,55, tous les plaisirs pèsent
+  moins, jusqu'à cinq fois moins à 0,9. Ce n'est plus un réglage geste par geste.
+- **Elle ne court plus après ce qu'elle vient de lancer** (sauf la balle), et lancer, souffler,
+  pousser la lassent deux fois et demie plus vite.
+- **Cailloux et fleurs** : un caillou se porte, se lance, sonne ; une fleur se cueille, se souffle.
+  Le décor ne dessine plus de faux champignons, fleurs ou cailloux : ce qu'on voit se touche.
+- **La source s'éclabousse**, comme le bassin. En nageant, elle avance dans l'eau.
+- **Les jeux à deux sont reconnus par la page, pas écrits dans le cerveau.** Quand elles se
+  répondent trois fois de suite du même geste, la page nomme le jeu (bâton, bousculade, taquinerie,
+  bataille d'eau, balle) et garde le plus long échange. Le cerveau ne sait pas qu'il « joue au
+  volley » : il rend la pareille.
+- **Le journal des causes note aussi lancer, souffler, pousser** comme effets : ils y manquaient.
+- **Le vécu prime aussi sur ce qu'un geste fait apparaître.** Ce qu'elle a fait elle-même trois fois
+  à une chose sans rien voir venir, elle n'en attend plus rien, quoi que promette un geste voisin.
+  Un fruit tombé par hasard pendant qu'elle frappait une touffe d'herbe lui faisait frapper une
+  feuille 7 900 fois en deux heures, affamée : la croyance, empruntée à la chose voisine, n'était
+  jamais démentie.
+- **La nuit, elle dort.** De nuit, les plaisirs pèsent six à sept fois moins (au lieu de deux fois
+  et demie) et dormir attire un peu plus. Une Müne qui aime faire sonner passait la moitié de ses
+  nuits à frapper son caillou près du nid.
+- **Des essais sur plusieurs vies plutôt qu'une.** L'hésitation se compte sur trois vies, la balle
+  sur trois parties, l'encouragement sur douze : une seule histoire tient trop au hasard de ce
+  qu'elle croise. Les exigences par vie ou par partie sont les mêmes qu'avant.
+- **On ne s'endort pas par hasard.** Dormir ne reste parmi les envies que si c'est ce qu'elle veut
+  le plus, ou si elle y gagne. Quand plus rien ne lui disait, le tirage entre des envies toutes
+  médiocres finissait par tomber sur une sieste de deux minutes, en plein jour, devant le joueur.
+- **Ce qu'elle a avalé, elle le retient, même interrompue.** Un geste interrompu ne laissait aucun
+  souvenir. Or l'amanite la rend malade au point de tout lâcher : c'était justement ce qu'elle
+  n'apprenait pas (cinq amanites sur six sans souvenir). Maintenant une ou deux suffisent.
+- **L'invitation de la main vaut plus que la lassitude.** Un bâton que la main vient de poser près
+  d'elle lui donne envie de provoquer l'autre même si elle sort d'une partie.
+- **Le départ « cœur du jeu » attend aussi qu'elles ne sortent pas d'une partie de bâton ou de
+  balle.** Lassées, elles boudaient l'invitation du joueur pendant dix minutes.
+- **Scènes d'essai reposées** : pour « elle mange dans la main », toute autre nourriture est ôtée,
+  champignons compris ; pour les champignons, on exige une à trois amanites en deux jours, pas plus
+  le second jour que le premier, et plus de cèpes que d'amanites.

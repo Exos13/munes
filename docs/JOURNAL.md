@@ -1,5 +1,101 @@
 # Journal d'avancement
 
+## 6 décembre 2026, 16 h — corriger ce qui a été trouvé
+
+Demande de Flo à 12 h 18 : « Corrige tout ce qui ne va pas avant que je teste. D'ailleurs j'aimerais
+que quand tu trouves des choses qui ne vont pas tu les corriges et trouves des solutions. » C'est
+désormais la règle (voir `docs/DECISIONS.md`, même date). Ce lot reprend un à un les neuf points du
+regard critique précédent, puis corrige ce que les mesures ont fait apparaître en chemin : plus de
+choses que prévu, dont plusieurs vrais défauts du cerveau. Rien de ce lot n'a été vu par un humain.
+
+### Corrigé : les points du regard critique précédent
+
+1. **Elle lançait une chose par minute** : lancer, souffler, pousser lassent deux fois et demie
+   plus vite, et elle ne court plus après ce qu'elle vient de lancer (sauf la balle). 45 lancers
+   en deux heures à deux, contre 97.
+2. **Besoins et plaisirs** : un principe à la place du réglage. Au-dessus de 0,55, un besoin
+   retient tous les plaisirs. Affamée devant un joueur, elle va manger en 1 à 5 secondes, six fois
+   sur six.
+3. **Des gestes rendus, pas des jeux** : la page reconnaît un échange quand elles se répondent
+   trois fois (bâton, bousculade, taquinerie, bataille d'eau, balle), le nomme et garde le record.
+4. **La natation** : elle avance dans le bassin, son corps s'enfonce et tangue.
+5. **Les cailloux** : un caillou se porte, se lance, sonne. Les fleurs se cueillent et s'envolent.
+6. **Tous les éléments** : la source s'éclabousse ; le décor ne dessine plus de faux champignons,
+   fleurs ou cailloux.
+7. **Le corps** : bras et fente pour lancer et pousser, bouffées du souffle, nage dessinée.
+
+### Trouvé en mesurant, et corrigé
+
+- **Un cèpe poussé dans l'eau profonde affamait une Müne à mort** (elle tournait autour sans
+  l'atteindre, faim à 1 pendant des jours). Plus rien ne pousse dans l'eau, le nid ou le buisson,
+  et le courant ramène au bord ce qui tombe ou qu'on lâche dans l'eau profonde.
+- **La caresse qui encourage ne changeait rien.** Mesuré sur 24 parties : 314 gestes avec, 342
+  sans. La page le promettait pourtant. Une caresse laisse maintenant un élan d'une minute et
+  demie. Sur 12 parties : le geste encouragé revient plus souvent dans 10, 250 fois contre 181.
+- **Nager comptait comme un repos.** Celle qui aime l'eau prenait 84 bains par heure et restait
+  transie 39 % du temps. Nager fatigue, et le froid du bain s'apprend. Maintenant : 3,8 % du temps
+  dans l'eau, jamais transie en deux heures.
+- **Une croyance empruntée n'était jamais démentie.** Un fruit tombé par hasard pendant qu'elle
+  frappait une touffe d'herbe, et elle frappait une feuille 7 900 fois en deux heures de nuit,
+  affamée. Le vécu prime maintenant aussi sur ce qu'un geste est censé faire apparaître.
+- **Elle n'apprenait pas que l'amanite rend malade** : malade, elle lâchait tout, et un geste
+  interrompu ne laisse pas de souvenir. Cinq amanites sur six sans leçon. Ce qu'elle avale, elle le
+  retient : une ou deux amanites suffisent (2 en deux jours, contre 4 à 8).
+- **La nuit, celle qui aime faire sonner frappait son caillou** : elle dormait 46 % de ses nuits.
+  Plaisirs réduits la nuit : 89 à 95 % sur trois âmes.
+- **Une sieste tirée au sort.** Quand plus rien ne lui disait, le hasard finissait par choisir
+  « dormir » : deux minutes de sommeil à 14 h, devant le joueur.
+- **Poussée ou touchée de dos, elle ne sentait rien** : le monde ne lui montrait l'autre que dans
+  son champ de vision. Devant le joueur, elles regardent la main, pas l'autre : le bâton à deux ne
+  partait plus (1 partie sur 4). Elle sent maintenant ce qu'on lui fait, et une compagne à moins de
+  trois cases. Bâton : 3 parties sur 4. Balle : 6 échanges entre elles, contre 0 à 3.
+- **Le départ s'ouvrait mal** : une Müne transie (0,71) qui filait au nid et refusait l'écho, puis
+  deux Münes lassées du bâton. Le départ attend qu'elles soient sèches, sans froid, et pas au
+  sortir d'une partie.
+- **Le journal des causes ne notait pas** lancer, souffler, pousser comme effets.
+
+### Mesures (85 essais, tous verts)
+
+- **Deux Münes, deux heures, personne** : lancer 45, lancer à l'autre 3, dans l'eau 6, éclabousser
+  22, bousculer 27, souffler sur l'autre 39, pousser 7, souffler 10. Pareille rendue 51 fois. Dans
+  l'eau 3,8 % et 0,2 % du temps. Faim ou soif au pire 0,27.
+- **Visite du cœur de jeu** : au repos 9 % et 3 % ; 53 % du temps à faire autre chose que l'autre.
+- **Écho** : 9 réponses sur 12, toutes justes. **Encouragement** : 10 parties sur 12 (250 contre
+  181) ; dix minutes après la dernière caresse, plus de différence (208 contre 194).
+- **Balle**, trente lancers en trois parties : suivis 24, 27 coups, 11 renvois vers la main,
+  6 échanges entre elles, rapportée 18 fois.
+- **Bâton** : les deux croisent dans 3 parties sur 4 (77 coups, 42 provocations).
+- **Qui imite qui** : la nouvelle-née regarde 44 fois et fait comme une aînée 13 fois ; les aînées,
+  0 et 0.
+- **Champignons**, deux jours : 6 cèpes, 2 amanites (une par jour).
+- **Sommeil sur 24 heures** : 43 % et 40 % (nuit 95 % et 89 %, jour 9 % et 7 %).
+- **Hésitations en 8 heures**, trois âmes : 3, 42, 20.
+- **Coût** : 33 µs par pas à quatre Münes ; sept jours d'absence rattrapés en 40 s.
+
+### Ce qui n'a pas pu être corrigé dans ce lot, et pourquoi
+
+1. **Seule et sans joueur, elle se repose 40 à 70 % du jour.** C'est l'effet voulu de la présence
+   (elle s'anime quand on vient), mais c'est trop pour un jeune animal. Y toucher déplace toutes
+   les mesures de visite : à faire seul, dans un lot à part.
+2. **Encourager « frapper » ne se voit pas chez celle qui frappe déjà sans cesse** (120 coups en
+   dix minutes) : elle est au plafond. Chez l'autre, ils augmentent d'un quart au double selon la
+   partie.
+3. **D'une histoire à l'autre, les chiffres bougent beaucoup.** Le bâton : 1 à 4 parties sur 4
+   selon le départ avant correction, 3 après. La visite : « pour toi » de 8 % à 48 % pour la même
+   âme selon ce qu'elle a vécu avant. Trois essais mesurent maintenant plusieurs vies ; la visite,
+   une seule encore.
+4. **Méfiante et affamée, elle met dix minutes à manger dans la main** (605 s, contre 161 s
+   mesurés le 5 décembre). L'essai passe, la cause n'est pas cherchée : dans le cœur du jeu, elles
+   ont confiance.
+5. **Les jeux à deux n'ont toujours ni règle ni but** : la page nomme l'échange et compte, c'est
+   tout. Voulu pour l'instant.
+6. **Rien n'a été vu par un humain, rien mesuré sur un vrai téléphone, aucune porte passée.**
+
+### Prochaine tâche
+
+Avis de Flo sur cette page. Puis : le repos quand elle est seule, la visite mesurée sur plusieurs
+vies, et des jeux avec un but.
+
 ## 6 décembre 2026, après-midi — le monde des gestes
 
 Demande de Flo à 10 h : que chaque élément ait des propriétés et des actions, comme en vrai ; au

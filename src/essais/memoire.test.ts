@@ -42,6 +42,28 @@ describe('Mémoire : le vécu prime sur la ressemblance', () => {
   });
 });
 
+describe('Mémoire : ce qu’un geste fait apparaître', () => {
+  const HERBE = [0, 0, 0.4, 0.9, 0.7, 0, 0, 0];
+  const FEUILLE = [0.1, 0, 0.3, 0.9, 0.8, 0, 0.1, 0];
+  const frapper = (props: number[]) => ({ geste: 'frapper' as const, type: 'objet' as const, props });
+  const rien = new Array<number>(9).fill(0);
+
+  it.each([5, 7, 99])('un fruit tombé par hasard pendant qu’elle frappait une touffe d’herbe ne lui fait pas croire qu’une feuille en donne (âme %i)', (ame) => {
+    const m = new Memoire(new Alphabet(ame));
+    m.inscrire(frapper(HERBE), rien, 0.05, true, 0);
+    m.noterProduit(frapper(HERBE), [0, 0.3, 0.1, 0.2, 0.1, 0, 0.9, 0.1]);
+    // Jamais frappée, la feuille hérite de la croyance : c'est la ressemblance, et c'est voulu.
+    expect(m.rappeler(frapper(FEUILLE)).produit).not.toBeNull();
+    // Frappée trois fois sans que rien ne vienne : elle sait à quoi s'en tenir. Comme le cerveau le fait à la fin
+    // d'un geste, chaque fois est inscrite puis démentie ; selon l'âme, feuille et herbe sont ou non la même chose.
+    for (let i = 1; i <= 3; i++) { m.inscrire(frapper(FEUILLE), rien, 0.05, true, i * 1000); m.dementirProduit(frapper(FEUILLE)); }
+    expect(m.rappeler(frapper(FEUILLE)).produit).toBeNull();
+    // Et la touffe d'herbe elle-même, démentie trois fois, ne promet plus rien non plus.
+    for (let i = 0; i < 3; i++) m.dementirProduit(frapper(HERBE));
+    expect(m.rappeler(frapper(HERBE)).produit).toBeNull();
+  });
+});
+
 describe('Mémoire : deux choses qui se ressemblent sans être pareilles', () => {
   const CEPE = [0, 0.3, 0.2, 0.5, 0.5, 0, 0.9, 0];
   const AMANITE = [0, 0.2, 0.7, 0.5, 0.1, 0, 0.9, 0];
