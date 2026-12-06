@@ -21,6 +21,10 @@ export type Objet = {
   ne?: number;
   /** Élan, en cases par pas, tant qu'il roule ou glisse. */
   vit?: Vec2;
+  /** Il a été lancé ou soufflé : il vole avant de retomber. */
+  jete?: boolean;
+  /** Il est tombé à l'eau : le « plouf » ne se fait qu'une fois. */
+  dansLEau?: boolean;
 };
 
 export type GenreLieu = 'source' | 'bassin' | 'eauProfonde' | 'nid' | 'buisson';
@@ -61,12 +65,15 @@ export type Corps = {
   /** Pas de caresse restants : la main vient de la toucher. */
   caresse: number;
   /** Le geste qu'elle vient de réussir, à ce pas : c'est ce que les autres peuvent la voir faire. */
-  fait?: { geste: Geste; cible?: string };
+  fait?: { geste: Geste; cible?: string; atteintes?: string[] };
+  /** Elle nage, à ce pas. */
+  nage?: boolean;
 };
 
 export type Geste =
   | 'aller' | 'prendre' | 'poser' | 'frapper' | 'remplir' | 'verser' | 'manger' | 'boire'
-  | 'toucher' | 'appeler' | 'attendre' | 'dormir' | 'soulager';
+  | 'toucher' | 'appeler' | 'attendre' | 'dormir' | 'soulager'
+  | 'lancer' | 'souffler' | 'pousser' | 'nager';
 
 export type Decision = {
   geste: Geste;
@@ -163,6 +170,8 @@ export type Effet = {
   evenement: 'chute' | 'danger' | null;
   /** Le son que son geste vient de produire, s'il y en a un. */
   son?: { hauteur: number; duree: number } | null;
+  /** Ce qu'elle vient de mettre en mouvement, de 0 à 1 : une chose lancée, poussée, soufflée ; une autre Müne bousculée. */
+  elan?: number;
 };
 
 export const besoinsVides = (): Besoins => ({

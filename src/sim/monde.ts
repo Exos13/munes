@@ -33,7 +33,7 @@ export const MODELES: Record<string, Proprietes> = {
 };
 
 /** Les gestes qu'une Müne peut voir une autre réussir. */
-const VISIBLES_DES_AUTRES = new Set(['frapper', 'prendre', 'manger', 'boire', 'remplir', 'verser']);
+const VISIBLES_DES_AUTRES = new Set(['frapper', 'prendre', 'manger', 'boire', 'remplir', 'verser', 'lancer', 'souffler', 'pousser', 'nager']);
 
 /** Un fruit tombé se garde deux heures. */
 const DUREE_FRUIT = 2 * PAS_PAR_HEURE;
@@ -245,7 +245,7 @@ export class Monde {
     }
     const porte = c.porte ? this.objets.get(c.porte) : undefined;
     const acteurs: Perception['acteurs'] = [];
-    for (const m of this.munes) if (m.id !== c.id && voit(m.pos)) acteurs.push({ id: m.id, genre: 'mune', pos: { ...m.pos }, ...(m.fait && !m.endormie ? { geste: m.fait.geste, ...(m.fait.cible ? { cible: m.fait.cible === c.id ? 'toi' : m.fait.cible } : {}) } : {}) });
+    for (const m of this.munes) if (m.id !== c.id && voit(m.pos)) acteurs.push({ id: m.id, genre: 'mune', pos: { ...m.pos }, ...(m.fait && !m.endormie ? { geste: m.fait.geste, ...(m.fait.cible ? { cible: m.fait.cible === c.id || m.fait.atteintes?.includes(c.id) ? 'toi' : m.fait.cible } : {}) } : {}) });
     // La main est grande : à moins de six cases, elle la sent même sans la regarder.
     // Un doigt se pose où il peut ; à trois cases, elle passait à côté sans la remarquer.
     if (this.main && (voit(this.main) || distance(this.main, c.pos) < 6)) acteurs.push({ id: 'joueur', genre: 'main', pos: { ...this.main } });
@@ -293,6 +293,9 @@ export class Monde {
     const avant = { ...c.besoins };
     let reussi = false;
     let evenement: Effet['evenement'] = null;
+    let elan = 0;
+    let atteintes: string[] = [];
+    delete c.nage;
     const b = c.besoins;
     c.endormie = d.geste === 'dormir';
     this.sonDuGeste = null;
@@ -389,6 +392,18 @@ export class Monde {
         break;
       }
       case 'frapper': {
+        // Frapper l'eau : elle éclabousse toutes celles qui sont à deux cases.
+        const eau = this.lieux.find((l) => l.id === d.cible && (l.genre === 'bassin' || l.genre === 'source'));
+        if (eau) {
+          if (distance(eau.pos, c.pos) <= eau.rayon + c.portee) {
+            this.emettre(c.pos, 0.55, 0.3);
+            atteintes = this.munes.filter((m) => m.id !== c.id && distance(m.pos, c.pos) <= 2).map((m) => m.id);
+            for (const m of this.munes) if (atteintes.includes(m.id)) m.mouille = 1;
+            c.mouille = Math.max(c.mouille, 0.6);
+            reussi = true;
+          }
+          break;
+        }
         const buisson = this.lieux.find((l) => l.id === d.cible && l.genre === 'buisson');
         if (buisson) {
           // Secouer le buisson : à mains nues un fruit tombe rarement ; avec quelque chose de long et de rigide, presque à chaque coup.
@@ -426,6 +441,84 @@ export class Monde {
             const v = d.vers ? Math.min(0.8, 0.2 + 0.075 * loin) : this.hasard.entre(0.35, 0.6);
             o.vit = { x: Math.cos(a) * v, y: Math.sin(a) * v };
           }
+        }
+        break;
+      }
+      case 'lancer': {
+        // Ce qu'elle tient part vers le point visé, ou droit devant : d'autant plus vite que c'est léger.
+        const o = c.porte ? this.objets.get(c.porte) : undefined;
+        if (!o) break;
+        const loin = d.vers ? distance(d.vers, c.pos) : 0;
+        const a = d.vers && loin > 0.2 ? Math.atan2(d.vers.y - c.pos.y, d.vers.x - c.pos.x) : c.orientation;
+        const max = 0.25 + 0.6 * (1 - o.props.lourd);
+        const frein = o.genre === 'balle' ? 0.93 : 0.8;
+        // Assez d'élan pour atteindre ce qu'elle vise, pas plus que sa force ne le permet.
+        const v = d.vers ? Math.min(max, 0.1 + loin * (1 - frein)) : max;
+        o.porteur = null;
+        c.porte = null;
+        o.pos = { ...c.pos };
+        o.vit = { x: Math.cos(a) * v, y: Math.sin(a) * v };
+        o.jete = true;
+        c.orientation = a;
+        elan = v;
+        reussi = true;
+        break;
+      }
+      case 'souffler': {
+        const autre = this.munes.find((m) => m.id === d.cible && m.id !== c.id);
+        if (autre) {
+          // Sur une autre : une taquinerie, rien de plus.
+          if (distance(autre.pos, c.pos) <= 1.6 && !autre.endormie) { reussi = true; atteintes = [autre.id]; this.emettre(c.pos, 0.9, 0.08); }
+          break;
+        }
+        const o = this.aPortee(c, d.cible);
+        if (!o || o.porteur !== null) break;
+        this.emettre(c.pos, 0.9, 0.08);
+        // Seul ce qui est très léger s'envole ; le reste ne bronche pas.
+        if (o.props.lourd <= 0.15) {
+          const a = Math.atan2(o.pos.y - c.pos.y, o.pos.x - c.pos.x) + this.hasard.entre(-0.4, 0.4);
+          const v = 0.12 + 0.25 * (1 - o.props.lourd / 0.15) * (0.5 + 0.5 * o.props.souple);
+          o.vit = { x: Math.cos(a) * v, y: Math.sin(a) * v };
+          o.jete = true;
+          elan = v;
+          reussi = true;
+        }
+        break;
+      }
+      case 'pousser': {
+        const autre = this.munes.find((m) => m.id === d.cible && m.id !== c.id);
+        if (autre) {
+          // Bousculer l'autre : elle recule d'une demi-case, jamais dans l'eau profonde.
+          if (distance(autre.pos, c.pos) <= 1.3 && !autre.endormie) {
+            const a = Math.atan2(autre.pos.y - c.pos.y, autre.pos.x - c.pos.x);
+            const la = { x: borner(autre.pos.x + Math.cos(a) * 0.6, 1.5, LARGEUR - 1.5), y: borner(autre.pos.y + Math.sin(a) * 0.6, 1.5, HAUTEUR - 1.5) };
+            if (!this.lieuA(la, 'eauProfonde')) autre.pos = la;
+            this.emettre(c.pos, 0.3, 0.1);
+            reussi = true;
+            atteintes = [autre.id];
+            elan = 0.5;
+          }
+          break;
+        }
+        const o = this.aPortee(c, d.cible);
+        if (!o || o.porteur !== null) break;
+        // Une chose légère glisse ; une lourde résiste.
+        if (o.props.lourd <= 0.5) {
+          const a = Math.atan2(o.pos.y - c.pos.y, o.pos.x - c.pos.x) + this.hasard.entre(-0.15, 0.15);
+          const v = (o.genre === 'balle' ? 0.45 : 0.3) * (1 - o.props.lourd);
+          o.vit = { x: Math.cos(a) * v, y: Math.sin(a) * v };
+          elan = v;
+          reussi = true;
+        }
+        break;
+      }
+      case 'nager': {
+        // Dans le bassin : elle se mouille, se lave, et prend froid à la longue.
+        if (this.lieuA(c.pos, 'bassin')) {
+          c.nage = true;
+          c.mouille = 1;
+          c.besoins.proprete = borner(c.besoins.proprete - 0.004);
+          reussi = true;
         }
         break;
       }
@@ -469,9 +562,9 @@ export class Monde {
     const delta = besoinsVides();
     for (const k of BESOINS) delta[k] = b[k] - avant[k];
     // Ce qu'elle vient de réussir se voit : une autre Müne peut l'apprendre en la regardant.
-    if (reussi && VISIBLES_DES_AUTRES.has(d.geste)) c.fait = { geste: d.geste, ...(d.cible ? { cible: d.cible } : {}) };
+    if (reussi && VISIBLES_DES_AUTRES.has(d.geste)) c.fait = { geste: d.geste, ...(d.cible ? { cible: d.cible } : {}), ...(atteintes.length ? { atteintes } : {}) };
     else delete c.fait;
-    return { geste: d.geste, reussi, delta, evenement, son: this.sonDuGeste };
+    return { geste: d.geste, reussi, delta, evenement, son: this.sonDuGeste, ...(elan > 0 ? { elan: Math.min(1, elan) } : {}) };
   }
 
   private vieillirBesoins(c: Corps): void {
@@ -625,10 +718,21 @@ export class Monde {
       o.pos.y += o.vit.y;
       if (o.pos.x < 1.5 || o.pos.x > LARGEUR - 1.5) { o.vit.x = -0.6 * o.vit.x; o.pos.x = borner(o.pos.x, 1.5, LARGEUR - 1.5); }
       if (o.pos.y < 1.5 || o.pos.y > HAUTEUR - 1.5) { o.vit.y = -0.6 * o.vit.y; o.pos.y = borner(o.pos.y, 1.5, HAUTEUR - 1.5); }
-      const frein = o.genre === 'balle' ? 0.93 : 0.6;
+      // Ce qui entre dans l'eau s'y arrête net, avec un « plouf » qui mouille autour.
+      const eau = this.lieuA(o.pos, 'bassin') ?? this.lieuA(o.pos, 'eauProfonde');
+      if (eau && !o.dansLEau) {
+        o.dansLEau = true;
+        this.sonsNouveaux.push({ pos: { ...o.pos }, secteur: 0, hauteur: 0.25 + 0.5 * (1 - o.props.lourd), duree: 0.2 + 0.3 * o.props.lourd, t: this.t });
+        for (const m of this.munes) if (distance(m.pos, o.pos) <= 1.5) m.mouille = 1;
+        delete o.vit;
+        delete o.jete;
+        continue;
+      }
+      if (!eau) delete o.dansLEau;
+      const frein = o.genre === 'balle' ? 0.93 : o.jete ? 0.8 : 0.6;
       o.vit.x *= frein;
       o.vit.y *= frein;
-      if (Math.hypot(o.vit.x, o.vit.y) < 0.012) delete o.vit;
+      if (Math.hypot(o.vit.x, o.vit.y) < 0.012) { delete o.vit; delete o.jete; }
     }
     this.pas++;
     if (this.pas % 6000 === 0) {
