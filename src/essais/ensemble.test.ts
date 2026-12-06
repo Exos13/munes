@@ -28,7 +28,7 @@ describe('Apprendre en regardant l’autre', () => {
     const notes = cerveau.decider().notes ?? [];
     const apres = cerveau.souvenir(secouer);
     console.log(`REGARDER réussite attendue du buisson avec une branche : ${avant.reussite.toFixed(2)} → ${apres.reussite.toFixed(2)} · ${notes.join(' | ')}`);
-    expect(notes.some((n) => n.startsWith('comprend en regardant l’autre'))).toBe(true);
+    expect(notes.some((n) => n.startsWith('comprend en regardant'))).toBe(true);
     expect(apres.reussite).toBeGreaterThan(avant.reussite + 0.3);
     // Revoir la même scène ne lui apprend rien de plus.
     cerveau.percevoir(m.percevoir(eleve));
@@ -62,5 +62,77 @@ describe('Garnir le nid', () => {
     const garni = tiedir();
     console.log(`NID froid après trente secondes au nid : ${nu.toFixed(2)} nu, ${garni.toFixed(2)} garni de quatre feuilles`);
     expect(garni).toBeLessThan(nu - 0.05);
+  });
+});
+
+describe('Le bâton à deux', () => {
+  it('une branche près de chacune, elles ensemble : dans les dix minutes, l’une provoque et elles croisent le bâton', async () => {
+    const { default: depart } = await import('../donnees/coeur.json');
+    const { Simulation } = await import('../sim/simulation');
+    let parties = 0, croisees = 0, total = 0, provocations = 0;
+    for (const decalage of [0, 900, 1800, 2700]) {
+      const d = structuredClone(depart.sauvegarde) as unknown as import('../sim/simulation').Sauvegarde;
+      const s = new Simulation(d.graine, fabriquer, d);
+      s.jouer({ pas: s.monde.pas, genre: 'horloge', heure: 15 });
+      s.jouer({ pas: s.monde.pas, genre: 'presence', la: true });
+      s.avancer(decalage);
+      const [a, b] = s.monde.munes;
+      // Le joueur pose une branche à côté de chacune, et elles sont à trois cases l'une de l'autre.
+      b!.pos = { x: a!.pos.x + 3, y: a!.pos.y };
+      const branches = [...s.monde.objets.values()].filter((o) => o.genre === 'branche' && o.porteur === null);
+      const poser = (id: string, vers: { x: number; y: number }): void => {
+        s.jouer({ pas: s.monde.pas, genre: 'main', vers });
+        s.jouer({ pas: s.monde.pas, genre: 'saisir', objet: id });
+        s.jouer({ pas: s.monde.pas, genre: 'deplacer', objet: id, vers });
+        s.avancer(15);
+      };
+      poser(branches[0]!.id, { x: a!.pos.x + 0.8, y: a!.pos.y + 0.6 });
+      poser(branches[1]!.id, { x: b!.pos.x - 0.8, y: b!.pos.y + 0.6 });
+      const coups = new Map<string, number>();
+      for (let i = 0; i < 6000; i++) {
+        s.pas();
+        for (const c of s.monde.munes) {
+          const dd = s.dernieresDecisions.get(c.id)!;
+          if (dd.geste !== 'frapper') continue;
+          if (dd.raison === 'croise le bâton') coups.set(c.id, (coups.get(c.id) ?? 0) + 1);
+          if (dd.raison === 'provoque l’autre') provocations++;
+        }
+      }
+      parties++;
+      const deux = [...coups.values()].filter((n) => n >= 2).length === 2;
+      if (deux) croisees++;
+      total += [...coups.values()].reduce((n, v) => n + v, 0);
+    }
+    console.log(`BÂTON ${croisees} parties sur ${parties} où les deux croisent le bâton · ${total} coups croisés · ${provocations} provocations`);
+    expect(croisees).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe('Qui imite qui', () => {
+  it('une nouvelle-née parmi deux aînées, deux heures : c’est elle qui regarde et fait comme elles, pas l’inverse', async () => {
+    const { default: depart } = await import('../donnees/coeur.json');
+    const { Simulation } = await import('../sim/simulation');
+    let jeune = 0, ainees = 0, regards = 0, regardsAinees = 0;
+    for (const ame of [5, 77]) {
+      const d = structuredClone(depart.sauvegarde) as unknown as import('../sim/simulation').Sauvegarde;
+      const s = new Simulation(d.graine, fabriquer, d);
+      s.jouer({ pas: s.monde.pas, genre: 'horloge', heure: 10 });
+      const nid = s.monde.lieux.find((l) => l.genre === 'nid')!;
+      s.ajouterMune('mune-3', 'jeune', { x: nid.pos.x - 2.5, y: nid.pos.y + 1 }, 'vivant', undefined, ame);
+      for (let i = 0; i < 2 * 36000; i++) {
+        s.pas();
+        for (const c of s.monde.munes) {
+          for (const n of s.dernieresDecisions.get(c.id)!.notes ?? []) {
+            const copie = n.startsWith('fait comme ');
+            const regard = n.startsWith('regarde mune-');
+            if (c.id === 'mune-3') { if (copie) jeune++; if (regard) regards++; }
+            else if (n.includes('mune-3')) { if (copie) ainees++; if (regard) regardsAinees++; }
+          }
+        }
+      }
+    }
+    console.log(`IMITER la nouvelle-née regarde faire ${regards} fois et fait comme une aînée ${jeune} fois · les aînées la regardent ${regardsAinees} fois et font comme elle ${ainees} fois`);
+    expect(jeune).toBeGreaterThanOrEqual(2);
+    expect(jeune).toBeGreaterThan(2 * ainees);
   });
 });

@@ -1,5 +1,69 @@
 # Journal d'avancement
 
+## 6 décembre 2026, matin — qui imite qui, et le bâton à deux
+
+Retour de Flo à 8 h 44, après avoir joué : le lancer de la balle marche bien ; il reconnaît les Münes
+à la couleur ; il ne voit pas ce que la nouvelle-née apprend des autres, et parfois ce sont les
+aînées qui l'imitent. Choix dans `docs/DECISIONS.md` (même date).
+
+### Fait
+
+- Cerveau : l'intérêt pour le geste de l'autre dépend de ce qu'elle sait déjà ; notes « regarde X
+  faire » et « fait comme X » ; `tenterLaJoute` et `jouerJoute` (le bâton à deux).
+- Monde : frapper le bâton de l'autre ou la toucher du bout ; « toi » dans la perception quand le
+  geste de l'autre la vise.
+- Page : noms à la place des numéros dans le fil et le carnet ; douze premières fois.
+- Essais : « Qui imite qui » et « Le bâton à deux » dans `ensemble.test.ts` ; 62 essais.
+
+### Mesures
+
+Sur le départ refait avec le cerveau final ; 62 essais passent.
+
+- **Qui imite qui**, une nouvelle-née parmi les deux aînées, deux heures, deux âmes : elle regarde
+  faire 25 fois et fait comme une aînée 17 fois ; les aînées la regardent 3 fois et ne font jamais
+  comme elle. D'un départ à l'autre ce matin : 14 à 25 regards, 8 à 17 imitations, toujours 0 dans
+  l'autre sens.
+- **Bâton**, une branche posée par la main près de chacune, dix minutes, quatre parties : les deux
+  croisent le bâton dans les 4 parties ; 133 coups croisés, 17 provocations. Avant que le bâton posé
+  par la main ne « donne l'idée » : 1 à 3 parties sur 4.
+- **Visite du cœur de jeu** : au repos 7 % et 0 % ; 49 % du temps à faire autre chose que l'autre.
+- **Écho** : 10 réponses sur 12, toutes justes. **Encouragement** : refait davantage dans 5 parties
+  sur 6. **Balle** : suivis 7 sur 10, 8 coups, 4 renvois vers la main, aucun échange entre elles,
+  rapportée 4 fois, toutes par Nélle, celle qui aime porter.
+
+### Trouvé et corrigé en chemin
+
+- **Yurasha dormait encore au nid en pleine visite** (23 %). Elle se mouille en jouant dans l'eau,
+  prend froid, et croyait que dormir réchauffe. De jour et sans sommeil, le froid ne compte plus
+  pour dormir : elle rentre se tenir au nid, se réchauffe, repart. Effet de bord du « vécu prime » :
+  ses nuits au nid lui avaient appris que c'est le sommeil qui réchauffe.
+- **Le bâton ne partait qu'une partie sur quatre** : elles s'éloignaient des branches avant d'y
+  penser. Une branche que la main vient de poser lui donne maintenant l'idée.
+- **L'essai de la prise attendait trop** avant de rendre le fruit : elle était déjà partie en
+  chercher un autre. On le lui rend pendant qu'elle réclame.
+
+### Regard critique
+
+1. **« Fait comme » dit qu'elle a refait le geste, pas qu'elle a compris.** L'intérêt la pousse vers
+   la chose ; ce qu'elle en retient est ce que son propre essai lui apprend. C'est de l'imitation
+   par attirance, pas par compréhension, sauf pour le buisson.
+2. **Les aînées ne regardent presque plus la jeune** : 3 fois en quatre heures. C'est le sens voulu,
+   mais un adulte jette quand même un œil ; le réglage est peut-être trop net.
+3. **Le bâton est écrit, et il faut que le joueur pose les branches.** 133 coups croisés en quarante
+   minutes, c'est beaucoup : pas vu à l'écran, peut-être lassant.
+4. **Rien ne distingue une joute d'un coup sur un objet à l'écran**, sauf le bruit et le fil : même
+   geste du bras, pas de recul, pas de posture.
+5. **Les chiffres bougent d'un départ à l'autre** : aucun échange de balle entre elles ce matin, six
+   hier soir. Les seuils tiennent, mais ce que Flo verra dépend de l'histoire tirée.
+6. **Le « vécu prime » a des effets de bord** : la sieste pour se réchauffer en était un. Il peut y
+   en avoir d'autres que les essais ne regardent pas.
+7. **Les vraies constructions ne sont toujours pas faites.**
+8. **Aucune porte passée.**
+
+### Prochaine tâche
+
+Avis de Flo. Puis une construction qui change ce qu'elles font, et un corps qui montre la joute.
+
 ## 6 décembre 2026, nuit — le vécu prime, apprendre en regardant, robes, nid à garnir
 
 Flo est allé dormir en demandant de régler le défaut du cerveau et d'avancer seul, « en gardant

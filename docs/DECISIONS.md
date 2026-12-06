@@ -459,3 +459,26 @@ parce qu'elles dorment ; avancer seul sur la suite, en gardant « cette intellig
 - **Le monde ne casse plus si ce qu'elle porte disparaît** : ses mains sont vides.
 - **Pas fait** : le bâton à deux, les constructions au-delà du nid.
 
+## 6 décembre 2026, matin — qui imite qui, et le bâton à deux
+
+Retour de Flo (8 h 44) : le lancer de la balle marche bien sur son téléphone ; il reconnaît les Münes
+à la couleur ; pour la nouvelle-née, il ne voit pas ce qu'elle apprend des autres, et parfois ce
+sont les autres qui l'imitent quand elle tâtonne.
+
+- **On ne regarde faire que ce qu'on ne sait pas.** L'intérêt pour ce que l'autre manipule se mesure
+  à ce qu'elle a vécu : un geste déjà fait quatre fois sur une chose pareille ne l'intéresse plus
+  chez l'autre. C'est ce qui oriente l'imitation de la nouvelle-née vers les aînées. Une aînée peut
+  encore copier la jeune, mais seulement sur ce qu'elle-même n'a jamais fait.
+- **L'imitation se lit.** Le cerveau note « regarde X faire » puis, quand elle essaie le même geste
+  sur la même chose, « fait comme X ». La page remplace les numéros par les noms.
+- **Le bâton à deux.** Dans le monde : du bâton qu'elle tient, une Müne peut frapper celui de
+  l'autre, ou la toucher du bout pour la provoquer ; rien ne blesse. Dans le cerveau : d'humeur à
+  jouer, un bâton sous la main et l'autre tout près, elle provoque ; provoquée, elle relève ou non,
+  et va ramasser un bâton si elle n'en a pas. La hardie et la vive y viennent plus souvent ; toutes
+  s'en lassent. Le joueur le déclenche en posant une branche près de chacune.
+- **C'est une conduite écrite**, comme la balle. Ce qui lui appartient : provoquer ou non, relever
+  ou non, s'en lasser, y prendre goût (il s'encourage d'une caresse).
+- **Un bâton que la main vient de poser donne l'idée du jeu** : c'est le geste du joueur qui le lance.
+- **Le froid ne se soigne pas en dormant** : de jour et sans sommeil, le froid ne compte plus pour
+  aller dormir ; c'est se tenir au nid qui réchauffe.
+

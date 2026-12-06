@@ -245,7 +245,7 @@ export class Monde {
     }
     const porte = c.porte ? this.objets.get(c.porte) : undefined;
     const acteurs: Perception['acteurs'] = [];
-    for (const m of this.munes) if (m.id !== c.id && voit(m.pos)) acteurs.push({ id: m.id, genre: 'mune', pos: { ...m.pos }, ...(m.fait && !m.endormie ? m.fait : {}) });
+    for (const m of this.munes) if (m.id !== c.id && voit(m.pos)) acteurs.push({ id: m.id, genre: 'mune', pos: { ...m.pos }, ...(m.fait && !m.endormie ? { geste: m.fait.geste, ...(m.fait.cible ? { cible: m.fait.cible === c.id ? 'toi' : m.fait.cible } : {}) } : {}) });
     // La main est grande : à moins de six cases, elle la sent même sans la regarder.
     // Un doigt se pose où il peut ; à trois cases, elle passait à côté sans la remarquer.
     if (this.main && (voit(this.main) || distance(this.main, c.pos) < 6)) acteurs.push({ id: 'joueur', genre: 'main', pos: { ...this.main } });
@@ -400,6 +400,16 @@ export class Monde {
               this.faireTomber(buisson);
               reussi = true;
             }
+          }
+          break;
+        }
+        // Le bâton à deux : du sien, frapper le bâton que l'autre tient, ou la toucher du bout pour la provoquer. Rien ne blesse.
+        const rivale = this.munes.find((m) => m.id !== c.id && (m.id === d.cible || (m.porte !== null && m.porte === d.cible)));
+        if (rivale) {
+          if (c.porte && !rivale.endormie && distance(c.pos, rivale.pos) <= 1.8) {
+            const croise = rivale.porte === d.cible;
+            this.emettre(c.pos, croise ? 0.75 : 0.4, croise ? 0.5 : 0.15);
+            reussi = true;
           }
           break;
         }

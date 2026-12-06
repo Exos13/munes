@@ -140,7 +140,7 @@ export type Perception = {
   };
   objets: ObjetVu[];
   lieux: Lieu[];
-  /** Pour une autre Müne : le geste qu'on vient de la voir réussir, et sur quoi. */
+  /** Pour une autre Müne : le geste qu'on vient de la voir réussir, et sur quoi (« toi » si c'est sur elle-même). */
   acteurs: { id: string; genre: 'mune' | 'main'; pos: Vec2; geste?: Geste; cible?: string }[];
   /** Ce que la main vient de faire sous ses yeux, à ce pas : elle a frappé une chose, ou l'a lancée. Absent si elle ne perçoit pas la main. */
   gesteMain?: { geste: 'frapper' | 'lancer'; objet: string };

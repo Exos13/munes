@@ -112,11 +112,14 @@ describe('La main lui prend ce qu’elle allait chercher', () => {
     s.jouer({ pas: s.monde.pas, genre: 'main', vers: { ...fruit.pos } });
     s.jouer({ pas: s.monde.pas, genre: 'saisir', objet: fruit.id });
     const vues: string[] = [];
-    for (let i = 0; i < 40; i++) {
+    // On attend qu'elle réclame, puis on le lui rend pendant qu'elle réclame encore : si on tarde, elle part chercher ailleurs.
+    let reclame = 0;
+    for (let i = 0; i < 40 && reclame < 4; i++) {
       buisson.fruits = 0;
       s.pas();
       const r = s.dernieresDecisions.get('mune-1')!.raison;
       if (vues[vues.length - 1] !== r) vues.push(r);
+      if (r === 'réclame') reclame++;
     }
     console.log(`PRISE · ${vues.join(' → ')}`);
     expect(vues).toContain('te regarde faire');

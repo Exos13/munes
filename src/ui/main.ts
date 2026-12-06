@@ -172,7 +172,8 @@ const PREMIERES: { id: string; titre: string; comment: string }[] = [
   { id: 'main', titre: 'Elle mange dans ta main', comment: 'Prends un fruit, tiens-le près d’elle sans le lâcher.' },
   { id: 'rendu', titre: 'Tu lui rends ce que tu lui as pris', comment: 'Prends la chose qu’elle allait chercher, laisse-la réclamer, puis repose-la devant elle.' },
   { id: 'nid', titre: 'Tu garnis leur nid', comment: 'Pose trois feuilles dans le nid, une à une : elles y auront plus chaud, et cela se voit.' },
-  { id: 'regarde', titre: 'Elle apprend en regardant l’autre', comment: 'Fais naître une Müne de plus (menu). Elle ne sait rien : laisse-la voir une aînée secouer le buisson avec un outil.' },
+  { id: 'regarde', titre: 'Elle fait comme une aînée', comment: 'Fais naître une Müne de plus (menu). Elle ne sait rien : le fil dit qui elle regarde, puis quand elle essaie à son tour.' },
+  { id: 'joute', titre: 'Elles croisent le bâton', comment: 'Pose une branche près de chacune quand elles sont ensemble et de bonne humeur. La plus hardie provoque l’autre.' },
   { id: 'outil', titre: 'Elle fait tomber un fruit avec un outil', comment: 'Laisse-la avoir faim près du buisson, une branche à portée. Ne l’aide pas.' },
 ];
 const CLE_PREMIERES = 'munes-j1-premieres';
@@ -197,6 +198,7 @@ const afficherPremieres = (): void => {
   if ($('premieresTitre').textContent !== titre) $('premieresTitre').textContent = titre;
 };
 
+const VERBES_VUS: Record<string, string> = { frapper: 'frapper', prendre: 'prendre', manger: 'manger', boire: 'boire', remplir: 'remplir', verser: 'verser' };
 const signeDe = (note: string): string =>
   note.includes('ça lui plaît') || note.startsWith('se sent encouragée') || note.startsWith('n’a plus peur') || note.startsWith('ne craint plus') ? '♥'
     : note.includes('n’y arrive pas') || note.startsWith('se ravise') ? '?' : '!';
@@ -252,6 +254,7 @@ const unPas = (maintenant: number): void => {
       dernierCoupBalle = { qui: c.id, pas: m.pas };
     }
     if (d.geste === 'poser' && d.raison === 'rapporte la balle') gagner('rapporte');
+    if (d.geste === 'frapper' && d.raison === 'croise le bâton') gagner('joute');
     if (d.geste === 'frapper' && d.raison === 'répond') gagner('echo');
     if (d.raison === 'mange dans la main') gagner('main');
     if (d.geste === 'frapper') {
@@ -259,12 +262,14 @@ const unPas = (maintenant: number): void => {
       if (d.cible) secousses.set(d.cible, maintenant);
     }
     if (d.notes) {
-      for (const texte of d.notes) {
+      for (const brut of d.notes) {
+        // Le cerveau ne connaît les autres que par leur numéro : la page leur rend leur nom.
+        const texte = brut.replace(/mune-\d+/g, (id) => nomDeMune(id)).replace(/^regarde (\S+) (\w+) /, (_, qui: string, geste: string) => `regarde ${qui} ${VERBES_VUS[geste] ?? geste} `);
         carnet.push({ t: m.t, heure: m.heure(), texte, qui: c.id });
         if (texte.startsWith('se sent encouragée')) gagner('encourage');
         else if (texte.startsWith('tu lui rends')) gagner('rendu');
         else if (texte.startsWith('comprend : secoue le buisson (avec')) gagner('outil');
-        else if (texte.startsWith('comprend en regardant')) gagner('regarde');
+        else if (texte.startsWith('comprend en regardant') || texte.startsWith('fait comme ')) gagner('regarde');
         if (silencieux || aveugle || !digne(texte)) continue;
         if (v) v.bulle = { signe: signeDe(texte), jusqua: maintenant + 2400 };
         // Pas de rafale : une ligne toutes les trois secondes au plus, sauf pour ce qui touche à la main.
