@@ -64,7 +64,8 @@ export class CerveauTemoin implements Cerveau {
     const vus = new Set<string>();
     for (const o of p.objets) {
       vus.add(o.id);
-      this.objets.set(o.id, { pos: o.pos, comestible: o.props.comestible > 0.5, resonant: o.props.resonant > 0.5 });
+      // Règle écrite : le témoin ne mange pas l'amanite. Il ne peut pas l'apprendre ; on le lui dit.
+      this.objets.set(o.id, { pos: o.pos, comestible: o.props.comestible > 0.5 && o.genre !== 'amanite', resonant: o.props.resonant > 0.5 });
     }
     // Un objet cru tout proche et qui n'est plus là : la croyance tombe.
     for (const [id, c] of this.objets) {

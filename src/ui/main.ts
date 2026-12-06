@@ -127,6 +127,8 @@ let tenu: { id: string; origine: Vec2; depuis: number; depart: Vec2 } | null = n
 let traine: { pos: Vec2; t: number }[] = [];
 /** Où étaient, au pas d'avant, les choses qui roulent : pour les dessiner sans à-coups. */
 const avantChoses = new Map<string, Vec2>();
+/** Le dernier coup porté vers l'autre par chaque Müne : pour la fente du corps et l'éclat du choc. */
+const assauts = new Map<string, { t: number; ux: number; uy: number; croise: boolean }>();
 let caresse: string | null = null;
 /** La caméra suit la Müne, ou reste où le joueur l'a fait glisser. */
 let suivre = true;
@@ -174,6 +176,13 @@ const PREMIERES: { id: string; titre: string; comment: string }[] = [
   { id: 'nid', titre: 'Tu garnis leur nid', comment: 'Pose trois feuilles dans le nid, une à une : elles y auront plus chaud, et cela se voit.' },
   { id: 'regarde', titre: 'Elle fait comme une aînée', comment: 'Fais naître une Müne de plus (menu). Elle ne sait rien : le fil dit qui elle regarde, puis quand elle essaie à son tour.' },
   { id: 'joute', titre: 'Elles croisent le bâton', comment: 'Pose une branche près de chacune quand elles sont ensemble et de bonne humeur. La plus hardie provoque l’autre.' },
+  { id: 'lance', titre: 'Elle lance quelque chose', comment: 'Laisse-la porter une feuille, une branche, un fruit : elle finit par essayer de les lancer.' },
+  { id: 'plouf', titre: 'Elle lance une chose dans l’eau', comment: 'Près du bassin, avec quelque chose dans les mains. Écoute le « plouf ».' },
+  { id: 'souffle', titre: 'Elle fait voler une feuille en soufflant', comment: 'Une feuille ou une touffe d’herbe s’envole ; une coque ne bouge pas. Elle l’apprend en essayant.' },
+  { id: 'nage', titre: 'Elle nage', comment: 'Celle qui aime l’eau y va d’elle-même. Elle en sort mouillée et finit par avoir froid.' },
+  { id: 'eau', titre: 'Elles s’éclaboussent', comment: 'Quand l’une frappe l’eau à côté de l’autre. L’autre peut le lui rendre.' },
+  { id: 'lutte', titre: 'Elles se bousculent pour jouer', comment: 'La plus hardie commence. Regarde si l’autre le lui rend.' },
+  { id: 'volley', titre: 'Elles se lancent la balle', comment: 'Lance la balle entre elles : l’une l’attrape et la relance à l’autre.' },
   { id: 'outil', titre: 'Elle fait tomber un fruit avec un outil', comment: 'Laisse-la avoir faim près du buisson, une branche à portée. Ne l’aide pas.' },
 ];
 const CLE_PREMIERES = 'munes-j1-premieres';
@@ -254,7 +263,20 @@ const unPas = (maintenant: number): void => {
       dernierCoupBalle = { qui: c.id, pas: m.pas };
     }
     if (d.geste === 'poser' && d.raison === 'rapporte la balle') gagner('rapporte');
+    if (d.geste === 'frapper' && (d.raison === 'croise le bâton' || d.raison === 'provoque l’autre' || d.raison === 'bouscule l’autre') || d.geste === 'pousser') {
+      // Le corps suit le geste : une fente vers l'autre.
+      const vers = d.vers ?? m.munes.find((x) => x.id === d.cible)?.pos;
+      if (vers) { const dd = Math.max(0.01, distance(vers, c.pos)); assauts.set(c.id, { t: maintenant, ux: (vers.x - c.pos.x) / dd, uy: (vers.y - c.pos.y) / dd, croise: d.raison === 'croise le bâton' }); }
+    }
     if (d.geste === 'frapper' && d.raison === 'croise le bâton') gagner('joute');
+    if (c.fait?.geste === d.geste) {
+      const surAutre = m.munes.some((x) => x.id === d.cible);
+      if (d.geste === 'lancer') gagner(d.raison === 'lance à l’autre' || d.raison === 'relance la balle' ? 'volley' : d.raison === 'lance dans l’eau' ? 'plouf' : 'lance');
+      if (d.geste === 'souffler' && !surAutre && m.objets.get(d.cible ?? '')?.vit) gagner('souffle');
+      if (d.geste === 'pousser' && surAutre) gagner('lutte');
+      if (d.geste === 'frapper' && m.lieux.some((l) => l.id === d.cible && l.genre === 'bassin') && c.fait.atteintes?.length) gagner('eau');
+    }
+    if (d.geste === 'nager' && c.nage) gagner('nage');
     if (d.geste === 'frapper' && d.raison === 'répond') gagner('echo');
     if (d.raison === 'mange dans la main') gagner('main');
     if (d.geste === 'frapper') {
@@ -355,7 +377,8 @@ const dessiner = (maintenant: number, alpha: number): void => {
     if (o.porteur && o.porteur !== 'joueur') continue;
     const s = secousses.get(o.id);
     const secousse = s ? Math.max(0, 1 - (maintenant - s) / 260) : 0;
-    const z = o.porteur === 'joueur' ? 0.55 : 0;
+    // Ce qui vient d'être lancé ou soufflé vole un instant avant de retomber.
+    const z = o.porteur === 'joueur' ? 0.55 : o.jete && o.vit ? Math.min(0.8, Math.hypot(o.vit.x, o.vit.y) * 1.8) : 0;
     const a = avantChoses.get(o.id);
     const ox = a ? a.x + (o.pos.x - a.x) * alpha : o.pos.x;
     const oy = a ? a.y + (o.pos.y - a.y) * alpha : o.pos.y;
@@ -382,9 +405,23 @@ const dessiner = (maintenant: number, alpha: number): void => {
       if (l.genre === 'eauProfonde') dansLEau = 1;
       else if (l.genre === 'bassin' || l.genre === 'source') dansLEau = Math.max(dansLEau, 0.45);
     }
+    // Au bâton, le corps part en avant à chaque coup, et un éclat marque le choc.
+    const as = assauts.get(c.id);
+    const age = as ? maintenant - as.t : 1e9;
+    const elan = as && age < 260 ? 0.3 * Math.sin((Math.PI * age) / 260) : 0;
+    const pp = elan ? { x: p.x + as!.ux * elan, y: p.y + as!.uy * elan } : p;
+    if (as && as.croise && age < 130) {
+      const ex = p.x + as.ux * 0.7, ey = p.y + as.uy * 0.7, r = 0.1 + 0.25 * (age / 130);
+      pieces.push({ y: ey + 0.5, dessiner: () => {
+        ctx.fillStyle = `rgba(255,244,196,${1 - age / 130})`;
+        ctx.beginPath();
+        for (let k = 0; k < 8; k++) { const a = (k / 8) * 6.283, rr = k % 2 === 0 ? r : r * 0.35; ctx.lineTo(ex + Math.cos(a) * rr, ey - 0.45 + Math.sin(a) * rr * 0.8); }
+        ctx.fill();
+      } });
+    }
     const scene: Scene = { main: m.main, t: maintenant, lum, regard, rival, versToi, porte: c.porte ? m.objets.get(c.porte) ?? null : null, dansLEau, secousses, lueurs };
     const vue = v;
-    pieces.push({ y: p.y, dessiner: () => dessinerMune(ctx, c, d, vue, p, scene) });
+    pieces.push({ y: p.y, dessiner: () => dessinerMune(ctx, c, d, vue, pp, scene) });
   }
   pieces.sort((a, b) => a.y - b.y);
   for (const p of pieces) p.dessiner();

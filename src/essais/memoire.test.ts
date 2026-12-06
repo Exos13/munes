@@ -41,3 +41,20 @@ describe('Mémoire : le vécu prime sur la ressemblance', () => {
     expect(m.rappeler(manger([0, 1, 0.1, 0, 0.2, 0.3, 0, 0.3])).confiance).toBeLessThan(0.2);
   });
 });
+
+describe('Mémoire : deux choses qui se ressemblent sans être pareilles', () => {
+  const CEPE = [0, 0.3, 0.2, 0.5, 0.5, 0, 0.9, 0];
+  const AMANITE = [0, 0.2, 0.7, 0.5, 0.1, 0, 0.9, 0];
+  it.each([5, 7, 2718])('le cèpe nourrit, l’amanite rend malade : après trois de chaque, elle ne les confond pas (âme %i)', (ame) => {
+    const m = new Memoire(new Alphabet(ame));
+    for (let i = 0; i < 3; i++) {
+      m.inscrire(manger(CEPE), [-0.35, 0, 0, 0, 0.25, 0, 0, 0, 0], 0, true, i * 2000);
+      m.inscrire(manger(AMANITE), [-0.08, 0, 0, 0, 0.6, 0, 0.2, 0, 0], 0, true, i * 2000 + 1000);
+    }
+    const cepe = m.rappeler(manger(CEPE)), amanite = m.rappeler(manger(AMANITE));
+    console.log(`CHAMPIGNONS âme ${ame} · cèpe : faim ${cepe.delta[0]!.toFixed(2)}, ventre ${cepe.delta[4]!.toFixed(2)} · amanite : faim ${amanite.delta[0]!.toFixed(2)}, ventre ${amanite.delta[4]!.toFixed(2)}`);
+    expect(cepe.delta[0]!).toBeLessThan(-0.28);
+    expect(amanite.delta[0]!).toBeGreaterThan(-0.16);
+    expect(amanite.delta[4]!).toBeGreaterThan(cepe.delta[4]! + 0.2);
+  });
+});

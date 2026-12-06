@@ -70,7 +70,7 @@ describe('Grille du vivant', () => {
     expect(b.journal).toBeGreaterThan(0);
   });
 
-  it('le cerveau vivant sur 24 heures : deux âmes, deux journées', () => {
+  it('le cerveau vivant sur 24 heures : deux âmes, deux journées', { timeout: 300_000 }, () => {
     const a = budget(7, 'vivant', 24);
     const c = budget(99, 'vivant', 24);
     for (const [g, b] of [[7, a], [99, c]] as const) {

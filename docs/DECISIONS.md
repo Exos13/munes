@@ -482,3 +482,45 @@ sont les autres qui l'imitent quand elle tâtonne.
 - **Le froid ne se soigne pas en dormant** : de jour et sans sommeil, le froid ne compte plus pour
   aller dormir ; c'est se tenir au nid qui réchauffe.
 
+## 6 décembre 2026, midi — le monde des gestes
+
+Demande de Flo (10 h) : des propriétés et des actions pour chaque élément, comme en vrai ; au moins
+dix activités dont cinq à deux ; aller plus loin pour voir le cerveau réagir. Plan : `docs/LOT-MONDE.md`.
+
+- **Pas d'activités écrites une par une.** Quatre gestes nouveaux avec leurs lois (lancer, souffler,
+  pousser, nager), l'eau qu'on frappe qui éclabousse, et une seule règle de jeu à deux. Le cerveau
+  les reçoit comme les autres gestes : une envie par sorte de chose, et sa mémoire des effets fait
+  le reste. Aucune conduite nouvelle n'a été écrite pour ces gestes.
+- **Les lois** : une chose lancée va d'autant plus loin qu'elle est légère, et s'arrête dans l'eau
+  avec un « plouf » qui mouille autour ; seul ce qui est très léger s'envole quand on souffle ; une
+  chose légère glisse quand on la pousse, une lourde non ; une Müne poussée recule d'une demi-case,
+  jamais dans l'eau profonde ; nager mouille et lave ; frapper l'eau éclabousse à deux cases.
+- **Rendre la pareille.** Poussée, éclaboussée ou taquinée par l'autre, elle a pendant huit secondes
+  une envie de plus : faire le même geste à l'autre. C'est un poids dans la volonté, en concurrence
+  avec ses besoins ; elle peut ne pas le faire.
+- **Plaisirs de naissance ajoutés** : mettre le monde en mouvement (selon son énergie), bousculer
+  (selon sa hardiesse), l'eau (selon son goût de l'eau).
+- **Ce qu'elle sait vain, elle n'y pense plus** : trois essais sans jamais réussir, et le geste sort
+  de la liste de ses envies pour cette sorte de chose (manger, souffler, pousser).
+- **Balle à deux** : celle qui l'attrape peut la relancer à l'autre au lieu de taper dedans.
+- **Choses nouvelles** : le cèpe (nourrit), l'amanite (rend malade ; elle lui ressemble), la touffe
+  d'herbe (garnit le nid, s'envole). Champignons et herbe reviennent, quatre au plus de chaque.
+- **Le corps du bâton** : une fente vers l'autre à chaque coup et un éclat au choc. Ce qui est lancé
+  ou soufflé vole un instant avant de retomber.
+- **Vitesse** : les ressemblances entre recettes sont mémorisées. Sans cela le monde enrichi coûtait
+  trois fois plus cher par pas.
+- **Limite connue** : une jeune Müne ne peut pas porter une pierre, donc pas la lancer.
+- **Réglages après mesure** (même jour) : les plaisirs nouveaux ont été ramenés à l'ordre de grandeur
+  de « porter » et « faire sonner » (trois fois moins qu'au premier jet) ; lancer, souffler et
+  pousser partagent une même lassitude, bousculer et taquiner aussi ; la nage plaît deux fois moins
+  et dure moins longtemps.
+- **Plus elle a vécu, moins elle copie.** L'intérêt pour le geste de l'autre baisse avec le nombre de
+  choses qu'elle a déjà éprouvées, et avec ce qu'elle sait de gestes voisins. Sans cela, dans un monde
+  riche, les aînées copiaient la nouvelle-née presque autant que l'inverse.
+- **Une main qui vient de se poser se remarque de loin** : pendant quatre secondes, jusqu'à seize
+  cases. Sinon, une Müne partie jouer ailleurs ne savait pas que la main était là.
+- **Le cerveau témoin ne mange pas l'amanite** : règle écrite, puisqu'il ne peut pas l'apprendre.
+- **Scènes d'essai** : les gestes nouveaux comptent parmi ce qui est « notable » pendant une visite ;
+  l'essai de la prise retire toute autre nourriture et représente un fruit tant qu'elle n'est pas
+  partie le chercher.
+

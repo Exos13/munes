@@ -57,9 +57,31 @@ export class Memoire {
     if (traces) this.traces = traces;
   }
 
-  private proximite(a: Recette, b: Recette): number {
-    if (this.exact) return texteDe(a) === texteDe(b) ? 1 : 0;
-    return ressemblance(this.vecteur(a), this.vecteur(b));
+  /** Le texte d'une recette et la ressemblance entre deux recettes ne changent jamais : on ne les calcule qu'une fois. */
+  private textes = new WeakMap<Recette, string>();
+  private paires = new Map<string, number>();
+  /** Combien de choses elle a déjà éprouvées : ce qui mesure son vécu. */
+  get taille(): number { return this.traces.length; }
+
+  /** Change chaque fois qu'une trace s'ajoute ou disparaît. */
+  private structure = 0;
+  private voisinages = new Map<string, { structure: number; liste: [Trace, number][] }>();
+  private texte(r: Recette): string {
+    let t = this.textes.get(r);
+    if (t === undefined) { t = texteDe(r); this.textes.set(r, t); }
+    return t;
+  }
+
+  private proximite(a: Recette, b: Recette, ca = this.texte(a), cb = this.texte(b)): number {
+    if (this.exact) return ca === cb ? 1 : 0;
+    const k = ca < cb ? `${ca}¦${cb}` : `${cb}¦${ca}`;
+    let s = this.paires.get(k);
+    if (s === undefined) {
+      s = ressemblance(this.vecteur(a), this.vecteur(b));
+      if (this.paires.size > 200000) this.paires.clear();
+      this.paires.set(k, s);
+    }
+    return s;
   }
 
   vecteur(r: Recette): HV {
@@ -94,13 +116,20 @@ export class Memoire {
     let voisin = 0;
     // Ce qu'elle a vécu avec cette chose-là prime sur ce qui lui ressemble : plus elle l'a éprouvée, moins les
     // voisines pèsent. Sans cela, dix échecs à manger une balle faisaient douter qu'un fruit se mange.
-    const voisines: [Trace, number][] = [];
-    for (const tr of this.traces) {
-      const s = this.proximite(r, tr.recette);
-      if (s < 0.45) continue;
-      voisines.push([tr, s]);
-      if (s > 0.9) proche = tr;
+    // Les traces voisines d'une recette ne changent que si une trace s'ajoute ou disparaît : on garde la liste.
+    let voisinage = this.voisinages.get(cle);
+    if (!voisinage || voisinage.structure !== this.structure) {
+      const liste: [Trace, number][] = [];
+      for (const tr of this.traces) {
+        const s = this.proximite(r, tr.recette, cle);
+        if (s >= 0.45) liste.push([tr, s]);
+      }
+      voisinage = { structure: this.structure, liste };
+      if (this.voisinages.size > 4000) this.voisinages.clear();
+      this.voisinages.set(cle, voisinage);
     }
+    const voisines = voisinage.liste;
+    for (const [tr, s] of voisines) if (s > 0.9) proche = tr;
     const vecu = proche ? (proche.instinct ? 3 : Math.min(proche.n, 6)) : 0;
     const retenue = 1 / (1 + 1.5 * vecu);
     for (const [tr, s] of voisines) {
@@ -186,6 +215,7 @@ export class Memoire {
       this.rappels.clear();
       return neuf;
     }
+    this.structure++;
     this.traces.push({ recette: r, delta: new Array<number>(9).fill(0), agrement: 0, n: 1, echecs: 0.3, lassitude: 0, dernier: t, instinct: true, ...(produit ? { produit } : {}) });
     this.rappels.clear();
     return true;
@@ -197,7 +227,8 @@ export class Memoire {
     for (const tr of this.traces) if (this.proximite(r, tr.recette) > 0.9) { proche = tr; break; }
     const nouvelle = !proche || (proche.instinct && !instinct);
     if (!proche) {
-      this.traces.push({ recette: r, delta: [...delta], agrement, n: 1, echecs: reussi ? 0 : 1, lassitude: instinct ? 0 : 1, dernier: t, instinct });
+      this.structure++;
+    this.traces.push({ recette: r, delta: [...delta], agrement, n: 1, echecs: reussi ? 0 : 1, lassitude: instinct ? 0 : 1, dernier: t, instinct });
       if (this.traces.length > 300) this.traces.sort((a, b) => b.dernier - a.dernier).length = 300;
     } else {
       // Un besoin tombé à zéro pendant le geste : l'effet réel vaut au moins ce qu'elle croyait déjà.

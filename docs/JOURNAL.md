@@ -1,5 +1,83 @@
 # Journal d'avancement
 
+## 6 décembre 2026, après-midi — le monde des gestes
+
+Demande de Flo à 10 h : que chaque élément ait des propriétés et des actions, comme en vrai ; au
+moins dix activités dont cinq à deux ; aller plus loin pour voir le cerveau réagir ; et que le bâton
+se voie (« on ne dirait pas qu'elles jouent, juste qu'elles tiennent »). Plan : `docs/LOT-MONDE.md`.
+Choix : `docs/DECISIONS.md` (même date). Rien de ce lot n'a été vu par un humain.
+
+### Fait
+
+- Monde : gestes `lancer`, `souffler`, `pousser`, `nager` ; frapper l'eau éclabousse ; « plouf » ;
+  élan rendu au cerveau ; cèpe, amanite, touffe d'herbe ; main remarquée de loin à son arrivée.
+- Cerveau : les gestes nouveaux dans la liste des envies ; trois plaisirs de naissance ; rendre la
+  pareille ; relance de la balle ; oubli des gestes vains ; « plus elle a vécu, moins elle copie ».
+  **Aucune conduite n'a été écrite pour les gestes nouveaux** : elle les essaie, et sa mémoire des
+  effets fait le reste.
+- Mémoire : ressemblances et voisinages gardés. Un pas coûte 34 µs, contre 46 avant ce lot et 150
+  au premier jet du monde enrichi.
+- Page : cèpe, amanite, herbe dessinés ; fente et éclat au bâton ; objets lancés qui volent ; dix-neuf
+  premières fois.
+- Essais : `lois.test.ts` (lois du monde), `gestes.test.ts`, deux essais de mémoire. 75 essais.
+
+### Mesures
+
+- **Deux Münes, deux heures, personne** : lancer 97 fois, lancer à l'autre 19, lancer dans l'eau 3,
+  pousser une chose 34, souffler 16, souffler sur l'autre 41, bousculer l'autre 25, éclabousser 34,
+  nager 6 % du temps. La pareille rendue 44 fois. Faim ou soif au pire 0,26.
+- **Ce qu'elles découvrent seules**, dans leurs mots : « lance (branche) → ça lui plaît », « souffle
+  sur (coque) → elle n'y arrive pas », « pousse (pierre) → elle n'y arrive pas », « bouscule l'autre →
+  ça lui plaît », « éclabousse → ça lui plaît ».
+- **Champignons**, une Müne seule, deux jours : jour 1, 5 cèpes et 6 amanites ; jour 2, 3 cèpes et
+  0 amanite. Sur l'autre graine essayée : 5 amanites puis 1.
+- **Lois** : lancée, une feuille va à 4,2 cases, une branche à 3,0, la balle à 11,1.
+- **Bâton** : les deux croisent dans 4 parties sur 4 (78 coups, 29 provocations).
+- **Qui imite qui** : la nouvelle-née regarde 61 fois et fait comme une aînée 20 fois ; les aînées,
+  0 et 0. Avant « plus elle a vécu, moins elle copie » : 29 contre 22.
+- **Visite du cœur de jeu** : au repos 8 % et 0 % ; 55 % du temps à faire autre chose que l'autre.
+  Yurasha nage 13 % de la visite.
+- **Balle** : suivis 7 sur 10, 6 renvois vers la main, aucun échange entre elles, rapportée 3 fois.
+  **Écho** : 9 sur 12, tous justes. **Encouragement** : 5 parties sur 6.
+
+### Trouvé et corrigé en chemin
+
+- **Les plaisirs nouveaux prenaient toute la place.** Au premier jet : 500 gestes de jeu en deux
+  heures, l'outil plus découvert en une journée, plus d'appels, le bâton abandonné. Ramenés à
+  l'ordre de grandeur de « porter », avec une lassitude commune.
+- **Les aînées copiaient la nouvelle-née** dès que le monde offrait plus de gestes qu'elles n'en
+  avaient essayé.
+- **Une Müne partie jouer ne savait pas que la main était arrivée** : 178 s avant la première
+  conduite tournée vers le joueur.
+- **Le témoin mangeait des amanites en boucle** et ne dormait plus.
+- **Le monde enrichi coûtait trois fois plus cher par pas.**
+
+### Regard critique
+
+1. **Elle lance une chose par minute.** 97 lancers en deux heures à deux : c'est beaucoup, et elle
+   court souvent après ce qu'elle vient de lancer. Pas vu à l'écran ; peut-être lassant.
+2. **L'équilibre entre besoins et plaisirs est fragile.** Dans une scène, à faim 0,8 et devant un
+   joueur, frapper une écorce valait plus (0,109) qu'aller manger (0,084). Chaque geste plaisant
+   ajouté est un concurrent de plus pour les besoins. Le réglage tient aux essais, pas à un principe.
+3. **Les « activités » sont des gestes rendus, pas des jeux.** La lutte, c'est se pousser à tour de
+   rôle ; la bataille d'eau, s'éclabousser ; le volley, se lancer la balle. Pas de règle, pas de but,
+   pas de fin. C'est voulu (rien d'écrit), mais Flo attend peut-être des jeux reconnaissables.
+4. **La natation n'est qu'un séjour dans le bassin.** Pas de nage dessinée, pas de traversée.
+5. **Une jeune ne porte pas de pierre** : pas de ricochets, alors que Flo a cité les cailloux.
+6. **Tous les éléments n'ont pas leurs actions.** L'eau, les feuilles, l'herbe, les champignons, la
+   balle, les branches : oui. Le sol, les fleurs du décor, le buisson (hors secouer), la source : non.
+7. **Le corps ne suit qu'au bâton et à la bousculade.** Souffler, lancer, nager n'ont pas de geste
+   propre à l'écran : on lit le fil.
+8. **Trois scènes d'essai ont encore été reposées**, et la liste de ce qui est « notable » pendant
+   une visite a été allongée. Aucun seuil baissé, mais l'essai de visite juge maintenant un monde
+   où il se passe plus de choses par construction.
+9. **Rien n'a été vu par un humain, rien mesuré sur un vrai téléphone, aucune porte passée.**
+
+### Prochaine tâche
+
+Avis de Flo. Puis, selon ce qu'il voit : des gestes dessinés (souffler, lancer, nager), des jeux
+avec une règle (but, tour), et un principe pour que les besoins gardent la main sur les plaisirs.
+
 ## 6 décembre 2026, matin — qui imite qui, et le bâton à deux
 
 Retour de Flo à 8 h 44, après avoir joué : le lancer de la balle marche bien ; il reconnaît les Münes

@@ -15,9 +15,11 @@ const PASSIF = new Set(['se repose', 'reste au nid', 'dort', 'dort au nid']);
 const POUR_TOI = new Set([
   's’approche prudemment', 'rejoint la main', 'observe la main', 'reste près de la main', 'se laisse caresser', 'te remarque', 'te fait fête',
   'te regarde faire', 'réclame', 'regarde la main', 'vient manger dans la main', 'mange dans la main', 'vient prendre dans la main', 'prend dans la main',
-  'guette une réponse', 'appelle', 'tourne autour de la main', 'vient renifler la main', 'renifle la main', 'te regarde', 'sautille', 's’écarte de la main',
+  'guette une réponse', 'appelle', 'te lance', 'tourne autour de la main', 'vient renifler la main', 'renifle la main', 'te regarde', 'sautille', 's’écarte de la main',
 ]);
-const NOTABLE = new Set([...POUR_TOI, 'frappe', 'secoue le buisson', 'hésite', 'reste surprise', 'prend', 'mange', 'boit', 'touche', 'pose', 'remarque quelque chose', 'dresse les antennes', 'remplit', 'verse']);
+const NOTABLE = new Set([...POUR_TOI, 'frappe', 'secoue le buisson', 'hésite', 'reste surprise', 'prend', 'mange', 'boit', 'touche', 'pose', 'remarque quelque chose', 'dresse les antennes', 'remplit', 'verse',
+  // Le monde des gestes : ce qui se voit autant qu'un coup ou une prise.
+  'lance', 'lance dans l’eau', 'te lance', 'souffle sur', 'pousse', 'nage', 'éclabousse', 'tape dans la chose', 'tape dans la balle']);
 
 const grandie = (ame: number, heures: number): string => {
   const s = new Simulation(1000 + ame, fabriquer);
@@ -95,11 +97,14 @@ describe('La main lui prend ce qu’elle allait chercher', () => {
     const mune = s.monde.munes[0]!;
     const buisson = s.monde.lieux.find((l) => l.genre === 'buisson')!;
     s.jouer({ pas: s.monde.pas, genre: 'presence', la: true });
-    const fruit = s.monde.ajouterObjet('fruit', { x: Math.min(36, mune.pos.x + 6), y: mune.pos.y });
+    const offrir = () => s.monde.ajouterObjet('fruit', { x: Math.min(36, mune.pos.x + 6), y: mune.pos.y });
+    let fruit = offrir();
     let partie = false;
     for (let i = 0; i < 3000 && !partie; i++) {
       buisson.fruits = 0;
-      for (const o of [...s.monde.objets.values()]) if (o.genre === 'fruit' && o.id !== fruit.id) s.monde.objets.delete(o.id);
+      // Si elle l'a mangé en passant, sans être partie le chercher, on lui en présente un autre.
+      if (!s.monde.objets.has(fruit.id)) fruit = offrir();
+      for (const o of [...s.monde.objets.values()]) if (o.props.comestible > 0.5 && o.id !== fruit.id) s.monde.objets.delete(o.id);
       mune.besoins.faim = Math.max(mune.besoins.faim, 0.8);
       s.pas();
       const d = s.dernieresDecisions.get('mune-1')!;

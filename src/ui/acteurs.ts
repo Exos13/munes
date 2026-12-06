@@ -708,6 +708,31 @@ export const dessinerObjet = (c: Ctx, o: Objet, x: number, yMonde: number, t: nu
       poly(c, [x + r * 0.85, y - r * 0.7, x + r, y, x + r * 0.5, y + r * 0.2, x + r * 0.45, y - r * 0.25], '#687270');
       break;
     }
+    case 'cepe': {
+      // Trapu : pied clair, large chapeau brun.
+      poly(c, [x - 0.07, y, x + 0.07, y, x + 0.05, y - 0.17, x - 0.05, y - 0.17], '#efe2c4');
+      poly(c, [x - 0.24, y - 0.15, x - 0.14, y - 0.3, x, y - 0.33, x, y - 0.15], '#a8703c');
+      poly(c, [x, y - 0.15, x, y - 0.33, x + 0.14, y - 0.3, x + 0.24, y - 0.15], '#8a5628');
+      break;
+    }
+    case 'amanite': {
+      // Haute et étroite : long pied blanc, petit chapeau rouge à points.
+      poly(c, [x - 0.04, y, x + 0.04, y, x + 0.03, y - 0.34, x - 0.03, y - 0.34], '#f6f1e6');
+      poly(c, [x - 0.13, y - 0.32, x - 0.07, y - 0.44, x, y - 0.46, x, y - 0.32], '#e2503c');
+      poly(c, [x, y - 0.32, x, y - 0.46, x + 0.07, y - 0.44, x + 0.13, y - 0.32], '#c23a2c');
+      poly(c, [x - 0.07, y - 0.38, x - 0.04, y - 0.41, x - 0.03, y - 0.37], '#fff');
+      poly(c, [x + 0.03, y - 0.4, x + 0.06, y - 0.42, x + 0.07, y - 0.38], '#fff');
+      break;
+    }
+    case 'herbe': {
+      // Une touffe arrachée, couleur de paille pour ne pas se confondre avec l'herbe du sol : sept brins liés au pied.
+      for (let i = -3; i <= 3; i++) {
+        const px = x + i * 0.04;
+        poly(c, [px - 0.025, y - 0.04, px + 0.025, y - 0.04, px + i * 0.09, y - 0.36 + Math.abs(i) * 0.04], i % 2 === 0 ? '#e0cf72' : '#c9b352');
+      }
+      poly(c, [x - 0.1, y, x + 0.1, y, x + 0.08, y - 0.07, x - 0.08, y - 0.07], '#a8904a');
+      break;
+    }
     case 'balle': {
       // Une boule à facettes ; ses facettes tournent avec le chemin parcouru, pour qu'on la voie rouler.
       const r = 0.23;

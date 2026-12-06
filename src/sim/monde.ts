@@ -28,6 +28,11 @@ export const MODELES: Record<string, Proprietes> = {
   branche: p(0, 0.8, 0.9, 0.1, 0.1, 0.4, 0, 0, 0.4),
   pierre: p(0, 1, 0.1, 0, 0.2, 0.9, 0.3, 0, 0.3),
   ecorce: p(0.6, 0.6, 0.7, 0.2, 0.5, 0.3, 0, 0, 0.5),
+  // Deux champignons qui ont tous deux l'air bons à manger. Le cèpe est trapu ; l'amanite est haute et étroite, et rend malade.
+  cepe: p(0, 0.3, 0.2, 0.5, 0.5, 0.1, 0, 0.9, 0),
+  amanite: p(0, 0.2, 0.7, 0.5, 0.1, 0.1, 0, 0.9, 0),
+  // Une touffe d'herbe arrachée : souple et large, elle garnit le nid comme une feuille.
+  herbe: p(0, 0, 0.4, 0.9, 0.7, 0.05, 0, 0, 0),
   // Une boule de mousse serrée : légère, ronde, elle roule quand on la pousse.
   balle: p(0, 0.1, 0, 0.9, 0.6, 0.1, 0, 0, 0.1),
 };
@@ -93,6 +98,8 @@ export class Monde {
   sons: (Son & { pos: Vec2 })[] = [];
   /** La chose que la main a frappée pendant ce pas. Ne dure qu'un pas : rien à sauvegarder. */
   private coupMain: { geste: 'frapper' | 'lancer'; objet: string } | null = null;
+  /** Le pas où la main s'est posée dans la clairière. Ne sert que quatre secondes : rien à sauvegarder. */
+  private mainVenue = -1000;
   private sonsNouveaux: (Son & { pos: Vec2 })[] = [];
   main: Vec2 | null = null;
   visite: { arrivee: number; signe: number } | null = null;
@@ -168,6 +175,8 @@ export class Monde {
     for (let i = 0; i < 4; i++) this.ajouterObjet('branche', this.auHasard());
     for (let i = 0; i < 3; i++) this.ajouterObjet('pierre', this.auHasard());
     this.ajouterObjet('balle', { x: 17.5, y: 16.5 });
+    for (let i = 0; i < 2; i++) { this.ajouterObjet('cepe', this.auHasard()); this.ajouterObjet('amanite', this.auHasard()); }
+    for (let i = 0; i < 4; i++) this.ajouterObjet('herbe', this.auHasard());
   }
 
   private auHasard(): Vec2 {
@@ -248,7 +257,9 @@ export class Monde {
     for (const m of this.munes) if (m.id !== c.id && voit(m.pos)) acteurs.push({ id: m.id, genre: 'mune', pos: { ...m.pos }, ...(m.fait && !m.endormie ? { geste: m.fait.geste, ...(m.fait.cible ? { cible: m.fait.cible === c.id || m.fait.atteintes?.includes(c.id) ? 'toi' : m.fait.cible } : {}) } : {}) });
     // La main est grande : à moins de six cases, elle la sent même sans la regarder.
     // Un doigt se pose où il peut ; à trois cases, elle passait à côté sans la remarquer.
-    if (this.main && (voit(this.main) || distance(this.main, c.pos) < 6)) acteurs.push({ id: 'joueur', genre: 'main', pos: { ...this.main } });
+    // Une main qui vient de se poser se remarque de loin : pendant quatre secondes, jusqu'à seize cases.
+    const vientDArriver = this.pas - this.mainVenue < 40;
+    if (this.main && (voit(this.main) || distance(this.main, c.pos) < (vientDArriver ? 16 : 6))) acteurs.push({ id: 'joueur', genre: 'main', pos: { ...this.main } });
     const sons: Son[] = [];
     for (const s of this.sons) {
       if (distance(s.pos, c.pos) > OUIE_PORTEE) continue;
@@ -355,8 +366,14 @@ export class Monde {
         if (o && o.props.comestible > 0.5) {
           if (c.porte === o.id) c.porte = null;
           this.objets.delete(o.id);
-          b.faim = borner(b.faim - 0.35);
-          b.intestin = borner(b.intestin + 0.25);
+          if (o.genre === 'amanite') {
+            // Elle cale à peine et tord le ventre.
+            b.faim = borner(b.faim - 0.08);
+            b.intestin = borner(b.intestin + 0.6);
+          } else {
+            b.faim = borner(b.faim - 0.35);
+            b.intestin = borner(b.intestin + 0.25);
+          }
           reussi = true;
         }
         break;
@@ -633,6 +650,7 @@ export class Monde {
     // Tout geste du joueur dit qu'il est encore là.
     if (this.visite && e.genre !== 'horloge' && !(e.genre === 'main' && !e.vers)) this.visite.signe = this.pas;
     if (e.genre === 'main') {
+      if (this.main === null && e.vers) this.mainVenue = this.pas;
       this.main = e.vers ? { ...e.vers } : null;
       // Ce que la main tient la suit. Si la main se retire, l'objet reste où il était.
       for (const o of this.objets.values()) {
@@ -746,6 +764,11 @@ export class Monde {
       let feuilles = 0;
       for (const o of this.objets.values()) if (o.genre === 'feuille') feuilles++;
       if (buisson && feuilles < 6) this.ajouterObjet('feuille', this.pres(buisson.pos, buisson.rayon + 2));
+      // L'herbe repousse et les champignons reviennent : jamais plus de quatre touffes, ni plus de quatre champignons.
+      let herbes = 0, champignons = 0;
+      for (const o of this.objets.values()) { if (o.genre === 'herbe') herbes++; else if (o.genre === 'cepe' || o.genre === 'amanite') champignons++; }
+      if (herbes < 4) this.ajouterObjet('herbe', this.auHasard());
+      if (champignons < 4) this.ajouterObjet(this.hasard.entre(0, 1) < 0.5 ? 'cepe' : 'amanite', this.auHasard());
       // La garniture du nid se tasse : une feuille de moins par jour.
       if (this.pas % (24 * PAS_PAR_HEURE) === 0) for (const l of this.lieux) if (l.genre === 'nid' && (l.garni ?? 0) > 0) l.garni = l.garni! - 1;
     }
